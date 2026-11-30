@@ -60,6 +60,55 @@ final class ScheduleViewModel: ObservableObject {
     @Published var pendingCropContext: AIPhotoCropPendingContext?
 
     private let aiTaskParserService = AITaskParserService()
+    private var recognitionGeneration = UUID()
+    private var recognitionTask: Task<Void, Never>?
+    enum PhotoRecognitionMode {
+        case apple, cloud, editableText
+    }
+
+    private struct PhotoRecognitionInput {
+        let jpeg: Data
+        let attachmentImage: UIImage
+        let region: NormalizedCropQuad
+        let source: AIPhotoTaskCreationLogger.CaptureSource
+        let selectedDay: Date
+        let referenceDate: Date
+        let timeZone: TimeZone
+        let locale: Locale
+    }
+
+    private var pendingPhoto: PhotoRecognitionInput?
+    var hasPendingPhoto: Bool { pendingPhoto != nil }
+
+    func cancelPendingPhoto() {
+        recognitionGeneration = UUID()
+        recognitionTask?.cancel()
+        recognitionTask = nil
+        isAIProcessing = false
+        pendingPhoto = nil
+        aiProcessingError = nil
+    }
+
+    func retryPhotoRecognition(hasPremiumAccess: Bool, mode: PhotoRecognitionMode) {
+        guard let pendingPhoto else { return }
+        startPhotoRecognition(pendingPhoto, hasPremiumAccess: hasPremiumAccess, mode: mode)
+    }
+
+    func presentRecognizedTask(_ task: AIParsedTaskPayload, image: UIImage? = nil, jpeg: Data? = nil, sourceText: String? = nil) {
+        let match = AIParticipantHintMatcher.match(hints: task.participantHints, profiles: familyProfiles, memberships: householdMembers)
+        var notes = task.description ?? ""
+        if !task.participantHints.isEmpty {
+            notes += "\n参与人（请核对）：" + task.participantHints.joined(separator: "、")
+        }
+        if let sourceText, !sourceText.isEmpty { notes += "\n识别原文：\n" + sourceText }
+        prefilledTaskForAI = AIPrefilledTaskDraft(title: task.title, description: notes.isEmpty ? nil : notes,
+            dueDate: task.dueDate, endDatetime: task.endDatetime, isAllDay: task.isAllDay,
+            durationMinutes: task.durationMinutes, costDisplay: task.costDisplayString,
+            locationName: task.spatialKeywords, assigneeMembershipIds: match.assigneeMembershipIds,
+            targetProfileIds: match.targetProfileIds, isPriorityUrgent: task.isPriorityUrgent,
+            prefersFlexibleTask: task.prefersFlexibleTask || task.dueDate == nil,
+            attachmentImage: image, attachmentJPEGData: jpeg)
+    }
 
     private let taskService: TaskDataService
     private let membershipService: HouseholdMembershipDataService
@@ -113,6 +162,7 @@ final class ScheduleViewModel: ObservableObject {
 
     func setHouseholdContext(_ householdId: UUID?) {
         let previous = currentHouseholdId
+        if previous != householdId { cancelPendingPhoto(); prefilledTaskForAI = nil }
         currentHouseholdId = householdId
         if previous != householdId {
             // 切换家庭后等花名册到位再默认全选。
@@ -1009,76 +1059,82 @@ final class ScheduleViewModel: ObservableObject {
             return
         }
 
-        let attachmentImage = UIImage(data: compressed) ?? image
+        let input = PhotoRecognitionInput(
+            jpeg: compressed,
+            attachmentImage: UIImage(data: compressed) ?? image,
+            region: normalizedQuad,
+            source: source,
+            selectedDay: targetDate,
+            referenceDate: Date(),
+            timeZone: AppDisplayTimeZone.effectiveTimeZone,
+            locale: Locale.current
+        )
+        startPhotoRecognition(input, hasPremiumAccess: hasPremiumAccess)
+    }
 
-        Task {
-            await processCapturedImage(
-                imageJPEG: compressed,
-                attachmentImage: attachmentImage,
-                recognitionRegion: normalizedQuad,
-                source: source,
-                targetDate: targetDate,
-                hasPremiumAccess: hasPremiumAccess
-            )
+    private func startPhotoRecognition(
+        _ input: PhotoRecognitionInput,
+        hasPremiumAccess: Bool,
+        mode: PhotoRecognitionMode = .apple
+    ) {
+        guard !isAIProcessing,
+              PremiumLimits.canUseAIPhotoTaskCreation(hasPremium: hasPremiumAccess) else { return }
+        recognitionTask?.cancel()
+        recognitionTask = Task {
+            guard !Task.isCancelled else { return }
+            await processCapturedImage(input, mode: mode)
         }
     }
 
-    func processCapturedImage(
-        imageJPEG: Data,
-        attachmentImage: UIImage,
-        recognitionRegion: NormalizedCropQuad,
-        source: AIPhotoTaskCreationLogger.CaptureSource,
-        targetDate: Date,
-        hasPremiumAccess: Bool
-    ) async {
-        guard PremiumLimits.canUseAIPhotoTaskCreation(hasPremium: hasPremiumAccess) else {
-            return
-        }
-
+    private func processCapturedImage(_ input: PhotoRecognitionInput, mode: PhotoRecognitionMode) async {
         isAIProcessing = true
         aiProcessingError = nil
-        defer { isAIProcessing = false }
-
-        AIPhotoTaskCreationLogger.step(.flowStarted, source: source, byteCount: imageJPEG.count)
-
+        let generation = UUID()
+        recognitionGeneration = generation
+        defer { if generation == recognitionGeneration { isAIProcessing = false } }
+        let household = currentHouseholdId
         do {
-            let parseResult = try await aiTaskParserService.parseTask(
-                fromJPEGData: imageJPEG,
-                targetDate: targetDate,
-                recognitionRegion: recognitionRegion
-            )
-
-            let participantMatch = AIParticipantHintMatcher.match(
-                hints: parseResult.task.participantHints,
-                profiles: familyProfiles,
-                memberships: householdMembers
-            )
-
-            prefilledTaskForAI = AIPrefilledTaskDraft(
-                title: parseResult.task.title.trimmingCharacters(in: .whitespacesAndNewlines),
-                description: parseResult.task.description?.trimmingCharacters(in: .whitespacesAndNewlines),
-                dueDate: parseResult.task.dueDate,
-                endDatetime: parseResult.task.endDatetime,
-                isAllDay: parseResult.task.isAllDay,
-                durationMinutes: parseResult.task.durationMinutes,
-                costDisplay: parseResult.task.costDisplayString,
-                locationName: parseResult.task.spatialKeywords?.trimmingCharacters(in: .whitespacesAndNewlines),
-                assigneeMembershipIds: participantMatch.assigneeMembershipIds,
-                targetProfileIds: participantMatch.targetProfileIds,
-                isPriorityUrgent: parseResult.task.isPriorityUrgent,
-                prefersFlexibleTask: parseResult.task.prefersFlexibleTask,
-                attachmentImage: attachmentImage,
-                attachmentJPEGData: imageJPEG
-            )
-
-            await aiTaskParserService.deleteTemporaryUpload(parseResult.temporaryUpload)
-
-            AIPhotoTaskCreationLogger.step(.prefilledDraftReady, source: source)
-            AIPhotoTaskCreationLogger.step(.flowSucceeded, source: source)
+            let payload: AIParsedTaskPayload
+            switch mode {
+            case .editableText:
+                let text = try await AppleTaskRecognitionService().editableImageText(
+                    input.attachmentImage, region: input.region, locale: input.locale
+                )
+                guard generation == recognitionGeneration, household == currentHouseholdId else { return }
+                pendingPhoto = nil
+                prefilledTaskForAI = AIPrefilledTaskDraft(
+                    title: "", description: text, isAllDay: false,
+                    assigneeMembershipIds: [], targetProfileIds: [], isPriorityUrgent: false,
+                    prefersFlexibleTask: false, attachmentImage: input.attachmentImage,
+                    attachmentJPEGData: input.jpeg
+                )
+                return
+            case .cloud:
+                let result = try await aiTaskParserService.parseTask(
+                    fromJPEGData: input.jpeg,
+                    targetDate: input.selectedDay,
+                    recognitionRegion: input.region,
+                    referenceDate: input.referenceDate,
+                    timeZone: input.timeZone,
+                    locale: input.locale
+                )
+                await aiTaskParserService.deleteTemporaryUpload(result.temporaryUpload)
+                payload = result.task
+            case .apple:
+                payload = try await AppleTaskRecognitionService().parseImage(
+                    input.attachmentImage, region: input.region, referenceDate: input.referenceDate,
+                    timeZone: input.timeZone, locale: input.locale, selectedCalendarDay: input.selectedDay
+                )
+            }
+            guard generation == recognitionGeneration, household == currentHouseholdId else { return }
+            pendingPhoto = nil
+            presentRecognizedTask(payload, image: input.attachmentImage, jpeg: input.jpeg)
             AnalyticsManager.log(event: .aiPhotoTaskSucceeded)
         } catch {
-            aiProcessingError = AITaskParserUserMessage.message(for: error)
-            AIPhotoTaskCreationLogger.failure(step: .flowFailed, error: error, source: source)
+            guard generation == recognitionGeneration, household == currentHouseholdId else { return }
+            pendingPhoto = input
+            aiProcessingError = error.localizedDescription
+            AIPhotoTaskCreationLogger.failure(step: .flowFailed, error: error, source: input.source)
         }
     }
 }

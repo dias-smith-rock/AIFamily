@@ -46,6 +46,8 @@ struct TaskListView: View {
     @State private var pendingCreateAfterWritePick: CreateTaskSheetRequest?
     @State private var isShowingWriteTargetPicker = false
     @State private var isShowingSearch = false
+    @State private var isShowingVoiceCreation = false
+    @State private var nextPhotoRecognitionMode: ScheduleViewModel.PhotoRecognitionMode?
     @State private var taskForDetailSheet: FamilyTask?
     @State private var taskPendingDelete: FamilyTask?
     /// 与 `taskPendingDelete` 分离：alert 关闭时会先把 isPresented 置 false，若用 pending!=nil 绑定会清掉任务再跑按钮。
@@ -78,6 +80,9 @@ struct TaskListView: View {
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { scheduleToolbar }
+            .taskVoiceDraftSheet(isPresented: $isShowingVoiceCreation) { payload, sourceText in
+                viewModel.presentRecognizedTask(payload, sourceText: sourceText)
+            }
             .sheet(isPresented: $isShowingScheduleBackgroundSettings) {
                 ScheduleBackgroundSettingsSheet()
                     .environmentObject(appSettings)
@@ -180,8 +185,8 @@ struct TaskListView: View {
                     initialAssigneeMembershipIds: draft.assigneeMembershipIds,
                     initialTargetProfileIds: draft.targetProfileIds,
                     initialPriorityUrgent: draft.isPriorityUrgent,
-                    initialAttachmentImages: [draft.attachmentImage],
-                    initialAttachmentJPEGData: [draft.attachmentJPEGData],
+                    initialAttachmentImages: draft.attachmentImage.map { [$0] } ?? [],
+                    initialAttachmentJPEGData: draft.attachmentJPEGData.map { [$0] } ?? [],
                     defaultDueDate: draft.dueDate.map { dayID(for: $0) } ?? dayID(for: selectedDate),
                     defaultAllDayForNewTask: draft.isAllDay,
                     onSaveSuccess: { createdDueDate in
@@ -236,14 +241,8 @@ struct TaskListView: View {
                 )
                 .ignoresSafeArea()
             }
-            .alert(L10n.Common.imageRecognitionFailed, isPresented: aiErrorAlertBinding) {
-                Button(L10n.Common.ok, role: .cancel) {
-                    viewModel.aiProcessingError = nil
-                }
-            } message: {
-                if let message = viewModel.aiProcessingError {
-                    Text(message)
-                }
+            .sheet(isPresented: photoErrorSheetBinding, onDismiss: handlePhotoErrorDismissal) {
+                photoErrorSheet
             }
             .alert(
                 L10n.Common.notice,
@@ -299,6 +298,11 @@ struct TaskListView: View {
                 Task {
                     await viewModel.stopRealtimeListener()
                 }
+            }
+            .onChange(of: appRouter.selectedMembershipId) { _, _ in
+                viewModel.cancelPendingPhoto()
+                viewModel.prefilledTaskForAI = nil
+                viewModel.cancelCrop()
             }
             .onChange(of: appRouter.selectedProfileId) { _, newValue in
                 viewModel.setViewerProfileId(newValue)
@@ -536,6 +540,8 @@ struct TaskListView: View {
                 ProgressView()
                     .controlSize(.large)
                     .tint(.white)
+                Button(L10n.Common.cancel, role: .cancel) { viewModel.cancelPendingPhoto() }
+                    .tint(.white)
                 Text(L10n.Common.aiIsReadingYourImage.localized)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
@@ -548,7 +554,50 @@ struct TaskListView: View {
         .animation(.easeInOut(duration: 0.2), value: viewModel.isAIProcessing)
     }
 
-    private var aiErrorAlertBinding: Binding<Bool> {
+    private var photoErrorSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(L10n.Common.imageRecognitionFailed.localized)
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                if let message = viewModel.aiProcessingError {
+                    Text(message)
+                        .foregroundStyle(.secondary)
+                }
+                if viewModel.hasPendingPhoto {
+                    Button(L10n.Common.reload) { dismissPhotoError(nextMode: .apple) }
+                        .buttonStyle(.borderedProminent)
+                    Button(L10n.Common.editTextFromPhoto) { dismissPhotoError(nextMode: .editableText) }
+                        .buttonStyle(.bordered)
+                    Button("Use cloud recognition (uploads photo)") { dismissPhotoError(nextMode: .cloud) }
+                        .buttonStyle(.bordered)
+                }
+                Button(L10n.Common.ok) { dismissPhotoError() }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(24)
+        }
+        .padding(.top, 12)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func dismissPhotoError(nextMode: ScheduleViewModel.PhotoRecognitionMode? = nil) {
+        nextPhotoRecognitionMode = nextMode
+        viewModel.aiProcessingError = nil
+    }
+
+    private func handlePhotoErrorDismissal() {
+        let nextMode = nextPhotoRecognitionMode
+        nextPhotoRecognitionMode = nil
+        if let nextMode {
+            viewModel.retryPhotoRecognition(hasPremiumAccess: appRouter.hasPremiumAccess, mode: nextMode)
+        } else {
+            viewModel.cancelPendingPhoto()
+        }
+    }
+
+    private var photoErrorSheetBinding: Binding<Bool> {
         Binding(
             get: { viewModel.aiProcessingError != nil },
             set: { isPresented in
@@ -623,6 +672,20 @@ struct TaskListView: View {
     private var scheduleOptionsMenu: some View {
         Menu {
             Section {
+                Button {
+                    if PremiumLimits.canUseAIPhotoTaskCreation(hasPremium: appRouter.hasPremiumAccess) {
+                        viewModel.isShowingCamera = true
+                    } else { appRouter.presentPremiumUpgrade() }
+                } label: {
+                    Label { Text(L10n.Schedule.createTaskFromPhoto.localized) } icon: {
+                        Image(systemName: "camera")
+                    }
+                }
+                Button("Create task by voice", systemImage: "mic.fill") {
+                    if PremiumLimits.canUseAIPhotoTaskCreation(hasPremium: appRouter.hasPremiumAccess) {
+                        isShowingVoiceCreation = true
+                    } else { appRouter.presentPremiumUpgrade() }
+                }
                 ForEach(CalendarViewMode.menuCases, id: \.self) { mode in
                     Button {
                         setCurrentViewMode(mode)

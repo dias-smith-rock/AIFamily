@@ -168,16 +168,20 @@ struct AITaskParserService: Sendable {
     static let storageBucket = "create-task-from-images"
     static let edgeFunctionName = "parse-create-task-from-images"
 
-    private static func iso8601DateString(for date: Date) -> String {
+    private static func iso8601DateString(for date: Date, timeZone: TimeZone) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withFullDate]
+        formatter.timeZone = timeZone
         return formatter.string(from: date)
     }
 
     func parseTask(
         fromJPEGData data: Data,
-        targetDate: Date? = nil,
-        recognitionRegion: NormalizedCropQuad? = nil
+        targetDate: Date?,
+        recognitionRegion: NormalizedCropQuad?,
+        referenceDate: Date,
+        timeZone: TimeZone,
+        locale: Locale
     ) async throws -> AIParseTaskResult {
         #if canImport(Supabase)
         let client = SupabaseManager.shared.client
@@ -233,9 +237,14 @@ struct AITaskParserService: Sendable {
             path: "\(uploadResult.bucket)/\(uploadResult.path)"
         )
 
-        let imageAccessURL = try await client.storage
-            .from(uploadResult.bucket)
-            .createSignedURL(path: uploadResult.path, expiresIn: 600)
+        let imageAccessURL: URL
+        do {
+            imageAccessURL = try await client.storage.from(uploadResult.bucket)
+                .createSignedURL(path: uploadResult.path, expiresIn: 600)
+        } catch {
+            await deleteTemporaryUpload(temporaryUpload)
+            throw error
+        }
 
         AIPhotoTaskCreationLogger.step(
             .publicURLResolved,
@@ -246,24 +255,32 @@ struct AITaskParserService: Sendable {
 
         struct InvokeBody: Encodable {
             let imageUrl: String
+            let referenceInstant: String
+            let timeZone: String
+            let locale: String
             let targetDate: String?
             let recognitionRegion: RecognitionRegionPayload?
 
             enum CodingKeys: String, CodingKey {
                 case imageUrl = "image_url"
+                case referenceInstant = "reference_instant"
+                case timeZone = "time_zone"
+                case locale
                 case targetDate = "target_date"
                 case recognitionRegion = "recognition_region"
             }
         }
 
-        let targetDateString = targetDate.map { Self.iso8601DateString(for: $0) }
+        let targetDateString = targetDate.map { Self.iso8601DateString(for: $0, timeZone: timeZone) }
         let body = InvokeBody(
             imageUrl: imageAccessURL.absoluteString,
+            referenceInstant: ISO8601DateFormatter().string(from: referenceDate),
+            timeZone: timeZone.identifier,
+            locale: locale.identifier(.bcp47),
             targetDate: targetDateString,
             recognitionRegion: recognitionRegion?.apiPayload
         )
         let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
 
         AIPhotoTaskCreationLogger.step(
             .edgeFunctionStarted,
