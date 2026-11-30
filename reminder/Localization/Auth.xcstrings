@@ -1423,55 +1423,55 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تسجيل الدخول إلى Nudge"
+            "value": "تسجيل الدخول إلى Family Calendar"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to Nudge"
+            "value": "Sign in to Family Calendar"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Iniciar sesión en Nudge"
+            "value": "Iniciar sesión en Family Calendar"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connexion à Nudge"
+            "value": "Connexion à Family Calendar"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nudge में साइन इन करें"
+            "value": "Family Calendar में साइन इन करें"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entrar no Nudge"
+            "value": "Entrar no Family Calendar"
           }
         },
         "ta": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nudge இல் உள்நுழைக"
+            "value": "Family Calendar இல் உள்நுழைக"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "登录 Nudge"
+            "value": "登录 Family Calendar"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "登入 Nudge"
+            "value": "登入 Family Calendar"
           }
         }
       }
@@ -1836,55 +1836,55 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This Google or Apple account is already linked to another Nudge user. Try a different account to bind, or continue as a guest—your current groups stay on this guest profile."
+            "value": "This Google or Apple account is already linked to another Family Calendar user. Try a different account to bind, or continue as a guest—your current groups stay on this guest profile."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此 Google 或 Apple 账号已绑定其他 Nudge用户。请换一个账号绑定，或继续以游客使用——当前群组仍保留在本游客账号下。"
+            "value": "此 Google 或 Apple 账号已绑定其他 Family Calendar 用户。请换一个账号绑定，或继续以游客使用——当前群组仍保留在本游客账号下。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此 Google 或 Apple 帳號已綁定其他 Nudge使用者。請換一個帳號綁定，或繼續以遊客使用——目前群組仍保留在本遊客帳號下。"
+            "value": "此 Google 或 Apple 帳號已綁定其他 Family Calendar 使用者。請換一個帳號綁定，或繼續以遊客使用——目前群組仍保留在本遊客帳號下。"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "This Google or Apple account is already linked to another Nudge user. Try a different account to bind, or continue as a guest—your current groups stay on this guest profile."
+            "value": "This Google or Apple account is already linked to another Family Calendar user. Try a different account to bind, or continue as a guest—your current groups stay on this guest profile."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "This Google or Apple account is already linked to another Nudge user. Try a different account to bind, or continue as a guest—your current groups stay on this guest profile."
+            "value": "This Google or Apple account is already linked to another Family Calendar user. Try a different account to bind, or continue as a guest—your current groups stay on this guest profile."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "This Google or Apple account is already linked to another Nudge user. Try a different account to bind, or continue as a guest—your current groups stay on this guest profile."
+            "value": "This Google or Apple account is already linked to another Family Calendar user. Try a different account to bind, or continue as a guest—your current groups stay on this guest profile."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "This Google or Apple account is already linked to another Nudge user. Try a different account to bind, or continue as a guest—your current groups stay on this guest profile."
+            "value": "This Google or Apple account is already linked to another Family Calendar user. Try a different account to bind, or continue as a guest—your current groups stay on this guest profile."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "This Google or Apple account is already linked to another Nudge user. Try a different account to bind, or continue as a guest—your current groups stay on this guest profile."
+            "value": "This Google or Apple account is already linked to another Family Calendar user. Try a different account to bind, or continue as a guest—your current groups stay on this guest profile."
           }
         },
         "ta": {
           "stringUnit": {
             "state": "translated",
-            "value": "This Google or Apple account is already linked to another Nudge user. Try a different account to bind, or continue as a guest—your current groups stay on this guest profile."
+            "value": "This Google or Apple account is already linked to another Family Calendar user. Try a different account to bind, or continue as a guest—your current groups stay on this guest profile."
           }
         }
       }

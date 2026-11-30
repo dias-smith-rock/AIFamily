@@ -48,7 +48,7 @@
 
 /* Begin PBXFileReference section */
 		AA1000012FC91B21009FE64F /* ScheduleWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ScheduleWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		DD17A5EF2F9F4E500059AE67 /* Nudge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Nudge.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DD17A5EF2F9F4E500059AE67 /* FamilyCalendar.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FamilyCalendar.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DD3C1F7B2FD9037500B8AC17 /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
 		EE1000022FC91B21009FE64F /* reminderTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = reminderTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -140,7 +140,7 @@
 		DD17A5F02F9F4E500059AE67 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				DD17A5EF2F9F4E500059AE67 /* Nudge.app */,
+				DD17A5EF2F9F4E500059AE67 /* FamilyCalendar.app */,
 				EE1000022FC91B21009FE64F /* reminderTests.xctest */,
 				AA1000012FC91B21009FE64F /* ScheduleWidget.appex */,
 			);
@@ -211,8 +211,8 @@
 				DDD16A152FC91B21009FE64F /* FirebaseRemoteConfig */,
 				DDE1RC022FC91B21009FE64F /* RevenueCat */,
 			);
-			productName = Nudge;
-			productReference = DD17A5EF2F9F4E500059AE67 /* Nudge.app */;
+			productName = FamilyCalendar;
+			productReference = DD17A5EF2F9F4E500059AE67 /* FamilyCalendar.app */;
 			productType = "com.apple.product-type.application";
 		};
 		EE1000012FC91B21009FE64F /* reminderTests */ = {
@@ -360,7 +360,7 @@
 				DEVELOPMENT_TEAM = 34878H47P6;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ScheduleWidget/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Nudge;
+				INFOPLIST_KEY_CFBundleDisplayName = "Family Calendar";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -387,7 +387,7 @@
 				DEVELOPMENT_TEAM = 34878H47P6;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ScheduleWidget/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Nudge;
+				INFOPLIST_KEY_CFBundleDisplayName = "Family Calendar";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -539,13 +539,13 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = reminder/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Nudge;
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Nudge needs calendar access to import events from Apple Calendar and Google Calendar into your group schedule.";
-				INFOPLIST_KEY_NSCalendarsUsageDescription = "Nudge needs calendar access to import events from Apple Calendar and Google Calendar into your group schedule.";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Nudge needs camera access to scan invite codes and capture notices or receipts to create tasks automatically.";
+				INFOPLIST_KEY_CFBundleDisplayName = "Family Calendar";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Family Calendar needs calendar access to import events from Apple Calendar and Google Calendar into your group schedule.";
+				INFOPLIST_KEY_NSCalendarsUsageDescription = "Family Calendar needs calendar access to import events from Apple Calendar and Google Calendar into your group schedule.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Family Calendar needs camera access to scan invite codes and capture notices or receipts to create tasks automatically.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Used to transcribe your spoken task on this device before you review and confirm a draft.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Used for on-device speech recognition to prepare an editable task draft.";
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "Nudge uses Face ID to protect your private group schedules and tasks.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Family Calendar uses Face ID to protect your private group schedules and tasks.";
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Used to update your approximate location to group members while the app is in the background; you can turn off background location in Me.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Used to show your approximate location and members on the map, and record locations when completing tasks.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Used to save task attachment images to your photo library.";
@@ -561,7 +561,7 @@
 				);
 				MARKETING_VERSION = 1.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.aifamilygroup.reminder;
-				PRODUCT_NAME = Nudge;
+				PRODUCT_NAME = FamilyCalendar;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -584,13 +584,13 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = reminder/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Nudge;
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Nudge needs calendar access to import events from Apple Calendar and Google Calendar into your group schedule.";
-				INFOPLIST_KEY_NSCalendarsUsageDescription = "Nudge needs calendar access to import events from Apple Calendar and Google Calendar into your group schedule.";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Nudge needs camera access to scan invite codes and capture notices or receipts to create tasks automatically.";
+				INFOPLIST_KEY_CFBundleDisplayName = "Family Calendar";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Family Calendar needs calendar access to import events from Apple Calendar and Google Calendar into your group schedule.";
+				INFOPLIST_KEY_NSCalendarsUsageDescription = "Family Calendar needs calendar access to import events from Apple Calendar and Google Calendar into your group schedule.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Family Calendar needs camera access to scan invite codes and capture notices or receipts to create tasks automatically.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Used to transcribe your spoken task on this device before you review and confirm a draft.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Used for on-device speech recognition to prepare an editable task draft.";
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "Nudge uses Face ID to protect your private group schedules and tasks.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Family Calendar uses Face ID to protect your private group schedules and tasks.";
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Used to update your approximate location to group members while the app is in the background; you can turn off background location in Me.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Used to show your approximate location and members on the map, and record locations when completing tasks.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Used to save task attachment images to your photo library.";
@@ -606,7 +606,7 @@
 				);
 				MARKETING_VERSION = 1.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.aifamilygroup.reminder;
-				PRODUCT_NAME = Nudge;
+				PRODUCT_NAME = FamilyCalendar;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;

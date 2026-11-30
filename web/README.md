@@ -1,4 +1,4 @@
-# WeFamily / Nudge Web App
+# WeFamily / Family Calendar Web App
 
 部署域名：**https://app.wefamily.ai/**
 

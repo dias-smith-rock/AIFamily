@@ -1,4 +1,4 @@
-# WeFamily / Nudge 官网
+# WeFamily / Family Calendar 官网
 
 部署到 **https://www.wefamily.ai/** 的营销站（Astro 静态站）。
 
@@ -8,9 +8,9 @@ Web App（**https://app.wefamily.ai/**）不在本目录，后续单独建 `web/
 
 | 语言 | 产品名 |
 |------|--------|
-| English（默认 `/`） | Nudge |
-| 简体中文 `/zh-Hans/` | Nudge |
-| 繁體中文 `/zh-Hant/` | Nudge |
+| English（默认 `/`） | Family Calendar |
+| 简体中文 `/zh-Hans/` | Family Calendar |
+| 繁體中文 `/zh-Hant/` | Family Calendar |
 
 文案集中在 `src/i18n/ui.ts`。
 

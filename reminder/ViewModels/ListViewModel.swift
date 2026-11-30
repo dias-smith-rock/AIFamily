@@ -17,6 +17,8 @@ final class ListViewModel: ObservableObject {
     private var currentHouseholdId: UUID?
     private var currentMembershipId: UUID?
     private var viewerProfileId: UUID?
+    /// 各 space 对应的 membership id；写入清单条目时必须按 `list.householdId` 取，不能只用当前选中家庭。
+    private var membershipIdByHousehold: [UUID: UUID] = [:]
     /// 当前要一起查看的 space。默认 space 由界面排到第一组。
     private var viewHouseholdIds: [UUID] = []
     /// 切换 space 或新建清单后作废进行中的列表刷新，避免旧请求盖掉刚保存的清单。
@@ -40,6 +42,10 @@ final class ListViewModel: ObservableObject {
         let householdChanged = currentHouseholdId != householdId
         currentHouseholdId = householdId
         currentMembershipId = membershipId
+        if let householdId, let membershipId {
+            membershipIdByHousehold[householdId] = membershipId
+        }
+        syncMembershipMapToOutbox()
         if let profileId {
             viewerProfileId = profileId
         }
@@ -57,10 +63,36 @@ final class ListViewModel: ObservableObject {
         }
     }
 
+    /// 多 space 查看时注入全部 `householdId → membershipId`，保证跨家庭清单写入命中 RLS。
+    func setMembershipIdsByHousehold(_ map: [UUID: UUID]) {
+        membershipIdByHousehold = map
+        if let currentHouseholdId, let currentMembershipId {
+            membershipIdByHousehold[currentHouseholdId] = currentMembershipId
+        }
+        syncMembershipMapToOutbox()
+        if ListOfflineOutbox.shared.hasPending {
+            LocalFirstSyncCoordinator.requestSync(reason: "plannerMembershipMapUpdated")
+        }
+    }
+
     func setViewHouseholdIds(_ ids: [UUID]) {
         guard viewHouseholdIds != ids else { return }
         viewHouseholdIds = ids
         applyCachedLists(for: effectiveViewHouseholdIds)
+    }
+
+    private func membershipId(forHousehold householdId: UUID) -> UUID? {
+        if let mapped = membershipIdByHousehold[householdId] {
+            return mapped
+        }
+        if householdId == currentHouseholdId {
+            return currentMembershipId
+        }
+        return nil
+    }
+
+    private func syncMembershipMapToOutbox() {
+        ListOfflineOutbox.shared.updateMembershipIdsByHousehold(membershipIdByHousehold)
     }
 
     /// 按默认 space 在前、其余选中 space 保持原顺序，分组返回清单。
@@ -258,9 +290,11 @@ final class ListViewModel: ObservableObject {
     @discardableResult
     func addItem(title: String, to list: HouseholdList) async -> ListItem? {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.isEmpty == false,
-              let membershipId = currentMembershipId
-        else { return nil }
+        guard trimmed.isEmpty == false else { return nil }
+        guard let membershipId = membershipId(forHousehold: list.householdId) else {
+            errorMessage = AppLocalized.localized(L10n.Family.currentMembershipIsInvalidReEnterTheGroup)
+            return nil
+        }
 
         let now = Date()
         let draft = ListItem(
@@ -287,9 +321,10 @@ final class ListViewModel: ObservableObject {
 
     func toggleChecked(_ item: ListItem) async {
         let nextChecked = item.isChecked == false
+        let actingMembershipId = membershipId(forHousehold: item.householdId)
         var updated = item
         updated.isChecked = nextChecked
-        updated.completedBy = nextChecked ? currentMembershipId : nil
+        updated.completedBy = nextChecked ? actingMembershipId : nil
         updated.completedAt = nextChecked ? Date() : nil
         updated.updatedAt = Date()
         if let index = items.firstIndex(where: { $0.id == item.id }) {

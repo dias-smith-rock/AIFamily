@@ -15,7 +15,10 @@ const headlineLines = t.heroHeadline.split("\n");
 <section class="hero">
   <div class="container hero__grid">
     <div class="hero__copy">
-      <p class="hero__brand">{brand}</p>
+      <p class="hero__brand">
+        <img class="hero__logo" src="/logo.png" width="48" height="48" alt="" />
+        <span>{brand}</span>
+      </p>
       <h1 class="hero__title">
         {headlineLines.map((line, i) => (
           <>
@@ -73,6 +76,9 @@ const headlineLines = t.heroHeadline.split("\n");
   }
 
   .hero__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
     margin: 0 0 0.75rem;
     font-family: var(--font-display);
     font-size: clamp(2.4rem, 8vw, 3.6rem);
@@ -80,6 +86,12 @@ const headlineLines = t.heroHeadline.split("\n");
     letter-spacing: -0.03em;
     line-height: 1.05;
     color: var(--ink);
+  }
+
+  .hero__logo {
+    width: clamp(2.5rem, 8vw, 3.25rem);
+    height: clamp(2.5rem, 8vw, 3.25rem);
+    flex-shrink: 0;
   }
 
   .hero__title {

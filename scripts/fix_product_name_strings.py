@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Normalize product naming: zh=同圈, en/other=Nudge."""
+"""Normalize product naming: brand=Family Calendar (all locales)."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ XCSTRINGS_PATH = ROOT / "reminder" / "Localizable.xcstrings"
 LOCALES = ["en", "zh-Hans", "zh-Hant", "es", "pt", "ar", "hi", "fr", "ta"]
 
 OLD_ZH = "家音"
-NEW_ZH = "同圈"
+NEW_ZH = "Family Calendar"
 OLD_EN = "WeFamily"
-NEW_EN = "Nudge"
+NEW_EN = "Family Calendar"
 
 
 def make_unit(value: str) -> dict:
@@ -28,85 +28,85 @@ KEY_MIGRATIONS: dict[str, tuple[str, dict[str, str]]] = {
     "关于 WeFamily": (
         "关于同圈",
         {
-            "en": "About Nudge",
+            "en": "About Family Calendar",
             "zh-Hans": "关于同圈",
             "zh-Hant": "關於同圈",
-            "es": "Acerca de Nudge",
-            "pt": "Sobre Nudge",
-            "fr": "À propos de Nudge",
-            "ar": "حول Nudge",
-            "hi": "Nudge के बारे में",
-            "ta": "Nudge பற்றி",
+            "es": "Acerca de Family Calendar",
+            "pt": "Sobre Family Calendar",
+            "fr": "À propos de Family Calendar",
+            "ar": "حول Family Calendar",
+            "hi": "Family Calendar के बारे में",
+            "ta": "Family Calendar பற்றி",
         },
     ),
     "欢迎来到 WeFamily": (
         "欢迎来到同圈",
         {
-            "en": "Welcome to Nudge",
+            "en": "Welcome to Family Calendar",
             "zh-Hans": "欢迎来到同圈",
             "zh-Hant": "歡迎來到同圈",
-            "es": "Bienvenido a Nudge",
-            "pt": "Bem-vindo ao Nudge",
-            "fr": "Bienvenue sur Nudge",
-            "ar": "مرحبًا بك في Nudge",
-            "hi": "Nudge में आपका स्वागत है",
-            "ta": "Nudgeக்கு வரவேற்கிறோம்",
+            "es": "Bienvenido a Family Calendar",
+            "pt": "Bem-vindo ao Family Calendar",
+            "fr": "Bienvenue sur Family Calendar",
+            "ar": "مرحبًا بك في Family Calendar",
+            "hi": "Family Calendar में आपका स्वागत है",
+            "ta": "Family Calendarக்கு வரவேற்கிறோம்",
         },
     ),
     "登录 家音": (
         "登录同圈",
         {
-            "en": "Sign in to Nudge",
+            "en": "Sign in to Family Calendar",
             "zh-Hans": "登录同圈",
             "zh-Hant": "登入同圈",
-            "es": "Iniciar sesión en Nudge",
-            "pt": "Entrar no Nudge",
-            "fr": "Connexion à Nudge",
-            "ar": "تسجيل الدخول إلى Nudge",
-            "hi": "Nudge में साइन इन करें",
-            "ta": "Nudge இல் உள்நுழைக",
+            "es": "Iniciar sesión en Family Calendar",
+            "pt": "Entrar no Family Calendar",
+            "fr": "Connexion à Family Calendar",
+            "ar": "تسجيل الدخول إلى Family Calendar",
+            "hi": "Family Calendar में साइन इन करें",
+            "ta": "Family Calendar இல் உள்நுழைக",
         },
     ),
     "WeFamily": (
-        "Nudge",
+        "Family Calendar",
         {
-            "en": "Nudge",
+            "en": "Family Calendar",
             "zh-Hans": "同圈",
             "zh-Hant": "同圈",
-            "es": "Nudge",
-            "pt": "Nudge",
-            "fr": "Nudge",
-            "ar": "Nudge",
-            "hi": "Nudge",
-            "ta": "Nudge",
+            "es": "Family Calendar",
+            "pt": "Family Calendar",
+            "fr": "Family Calendar",
+            "ar": "Family Calendar",
+            "hi": "Family Calendar",
+            "ta": "Family Calendar",
         },
     ),
     "让对方使用家音 App 扫码，或输入下方邀请码即可加入。": (
         "让对方使用同圈 App 扫码，或输入下方邀请码即可加入。",
         {
-            "en": "Ask the other party to use the Nudge app to scan the code, or enter the invitation code below to join.",
+            "en": "Ask the other party to use the Family Calendar app to scan the code, or enter the invitation code below to join.",
             "zh-Hans": "让对方使用同圈 App 扫码，或输入下方邀请码即可加入。",
             "zh-Hant": "請對方使用同圈 App 掃碼，或輸入下方邀請碼即可加入。",
-            "es": "Pídale a la otra parte que use la aplicación Nudge para escanear el código o ingrese el código de invitación a continuación para unirse.",
-            "pt": "Peça à outra parte para usar o aplicativo Nudge para escanear o código ou insira o código de convite abaixo para participar.",
-            "fr": "Demandez à l'autre partie d'utiliser l'application Nudge pour scanner le code, ou entrez le code d'invitation ci-dessous pour vous joindre.",
-            "ar": "اطلب من الطرف الآخر استخدام تطبيق Nudge لمسح الرمز ضوئيًا، أو إدخال رمز الدعوة أدناه للانضمام.",
-            "hi": "दूसरे पक्ष से कोड स्कैन करने के लिए Nudge ऐप का उपयोग करने के लिए कहें, या शामिल होने के लिए नीचे निमंत्रण कोड दर्ज करें।",
-            "ta": "குறியீட்டை ஸ்கேன் செய்ய Nudge ஆப்ஸைப் பயன்படுத்தும்படி மற்ற தரப்பினரிடம் கேட்கவும் அல்லது சேர்வதற்கு கீழே உள்ள அழைப்புக் குறியீட்டை உள்ளிடவும்.",
+            "es": "Pídale a la otra parte que use la aplicación Family Calendar para escanear el código o ingrese el código de invitación a continuación para unirse.",
+            "pt": "Peça à outra parte para usar o aplicativo Family Calendar para escanear o código ou insira o código de convite abaixo para participar.",
+            "fr": "Demandez à l'autre partie d'utiliser l'application Family Calendar pour scanner le code, ou entrez le code d'invitation ci-dessous pour vous joindre.",
+            "ar": "اطلب من الطرف الآخر استخدام تطبيق Family Calendar لمسح الرمز ضوئيًا، أو إدخال رمز الدعوة أدناه للانضمام.",
+            "hi": "दूसरे पक्ष से कोड स्कैन करने के लिए Family Calendar ऐप का उपयोग करने के लिए कहें, या शामिल होने के लिए नीचे निमंत्रण कोड दर्ज करें।",
+            "ta": "குறியீட்டை ஸ்கேன் செய்ய Family Calendar ஆப்ஸைப் பயன்படுத்தும்படி மற்ற தரப்பினரிடம் கேட்கவும் அல்லது சேர்வதற்கு கீழே உள்ள அழைப்புக் குறியீட்டை உள்ளிடவும்.",
         },
     ),
     "邀请你加入家音群组空间！请复制此邀请码：%1$@，或使用 App 扫码加入。": (
         "邀请你加入同圈群组空间！请复制此邀请码：%1$@，或使用 App 扫码加入。",
         {
-            "en": "You're invited to join a Nudge group! Copy this invite code: %1$@, or scan the QR code in the app.",
+            "en": "You're invited to join a Family Calendar group! Copy this invite code: %1$@, or scan the QR code in the app.",
             "zh-Hans": "邀请你加入同圈群组空间！请复制此邀请码：%1$@，或使用 App 扫码加入。",
             "zh-Hant": "邀請你加入同圈群組空間！請複製此邀請碼：%1$@，或使用 App 掃碼加入。",
-            "es": "¡Te invitan a unirte a un grupo de Nudge! Copia este código de invitación: %1$@, o escanea el código QR en la app.",
-            "pt": "Você foi convidado a entrar em um grupo Nudge! Copie este código de convite: %1$@, ou escaneie o QR code no app.",
-            "fr": "Vous êtes invité à rejoindre un groupe Nudge ! Copiez ce code d'invitation : %1$@, ou scannez le QR code dans l'app.",
-            "ar": "أنت مدعو للانضمام إلى مجموعة Nudge! انسخ رمز الدعوة: %1$@، أو امسح رمز QR في التطبيق.",
-            "hi": "आपको Nudge समूह में शामिल होने के लिए आमंत्रित किया गया है! यह निमंत्रण कोड कॉपी करें: %1$@, या ऐप में QR कोड स्कैन करें।",
-            "ta": "Nudge குழுவில் சேர அழைக்கப்பட்டுள்ளீர்கள்! இந்த அழைப்புக் குறியீட்டை நகலெடுக்கவும்: %1$@, அல்லது ஆப்ஸில் QR குறியீட்டை ஸ்கேன் செய்யவும்.",
+            "es": "¡Te invitan a unirte a un grupo de Family Calendar! Copia este código de invitación: %1$@, o escanea el código QR en la app.",
+            "pt": "Você foi convidado a entrar em um grupo Family Calendar! Copie este código de convite: %1$@, ou escaneie o QR code no app.",
+            "fr": "Vous êtes invité à rejoindre un groupe Family Calendar ! Copiez ce code d'invitation : %1$@, ou scannez le QR code dans l'app.",
+            "ar": "أنت مدعو للانضمام إلى مجموعة Family Calendar! انسخ رمز الدعوة: %1$@، أو امسح رمز QR في التطبيق.",
+            "hi": "आपको Family Calendar समूह में शामिल होने के लिए आमंत्रित किया गया है! यह निमंत्रण कोड कॉपी करें: %1$@, या ऐप में QR कोड स्कैन करें।",
+            "ta": "Family Calendar குழுவில் சேர அழைக்கப்பட்டுள்ளீர்கள்! இந்த அழைப்புக் குறியீட்டை நகலெடுக்கவும்: %1$@, அல்லது ஆப்ஸில் QR குறியீட்டை ஸ்கேன் செய்யவும்.",
         },
     ),
 }

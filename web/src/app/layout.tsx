@@ -16,16 +16,20 @@ const fraunces = Fraunces({
 
 export const metadata: Metadata = {
   title: {
-    default: "Nudge",
-    template: "%s · Nudge",
+    default: "Family Calendar",
+    template: "%s · Family Calendar",
   },
   description:
     "Coordinate family schedules, todos, wallet, and location sharing in one place.",
-  applicationName: "Nudge",
+  applicationName: "Family Calendar",
+  icons: {
+    icon: "/favicon.png",
+    apple: "/apple-touch-icon.png",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Nudge",
+    title: "Family Calendar",
   },
 };
 

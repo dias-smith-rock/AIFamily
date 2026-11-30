@@ -198,6 +198,7 @@ struct TodoListView: View {
                 let membershipId = appRouter.selectableHouseholds
                     .first(where: { $0.id == newValue })?
                     .membershipId ?? appRouter.selectedMembershipId
+                listViewModel.setMembershipIdsByHousehold(Self.membershipIdsByHousehold(from: appRouter))
                 listViewModel.setHouseholdContext(
                     householdId: newValue,
                     membershipId: membershipId
@@ -1044,12 +1045,17 @@ struct TodoListView: View {
         scheduleViewModel.setHouseholdContext(appRouter.selectedHouseholdId)
         scheduleViewModel.setViewHouseholdIds(appRouter.selectedHouseholdIds)
         scheduleViewModel.setViewerProfileId(appRouter.selectedProfileId)
+        listViewModel.setMembershipIdsByHousehold(Self.membershipIdsByHousehold(from: appRouter))
         listViewModel.setHouseholdContext(
             householdId: appRouter.selectedHouseholdId,
             membershipId: appRouter.selectedMembershipId,
             profileId: appRouter.selectedProfileId
         )
         listViewModel.setViewHouseholdIds(appRouter.selectedHouseholdIds)
+    }
+
+    private static func membershipIdsByHousehold(from appRouter: AppRouter) -> [UUID: UUID] {
+        Dictionary(uniqueKeysWithValues: appRouter.selectableHouseholds.map { ($0.id, $0.membershipId) })
     }
 
     private func completedLabel(for task: FamilyTask) -> String {

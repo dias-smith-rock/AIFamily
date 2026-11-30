@@ -1,4 +1,4 @@
-# Android setup (Nudge monorepo)
+# Android setup (Family Calendar monorepo)
 
 ## Requirements
 

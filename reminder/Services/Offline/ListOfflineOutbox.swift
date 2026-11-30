@@ -100,8 +100,14 @@ final class ListOfflineOutbox {
     private var queue: [OfflineListMutation] = []
     private var didLoadFromDisk = false
     private var isFlushing = false
+    /// 写入时按目标 household 纠正 `creator_id` / `completed_by`，避免跨 space 用错 membership 撞 RLS。
+    private var membershipIdByHousehold: [UUID: UUID] = [:]
 
     private init() {}
+
+    func updateMembershipIdsByHousehold(_ map: [UUID: UUID]) {
+        membershipIdByHousehold = map
+    }
 
     private func ensureLoaded() {
         guard didLoadFromDisk == false else { return }
@@ -215,10 +221,11 @@ final class ListOfflineOutbox {
         switch mutation.kind {
         case .createList:
             guard let list = mutation.list else { return }
+            let creatorId = membershipIdByHousehold[list.householdId] ?? list.creatorId
             let payload = HouseholdListInsertPayload(
                 id: list.id,
                 householdId: list.householdId,
-                creatorId: list.creatorId,
+                creatorId: creatorId,
                 title: list.title,
                 kind: list.kind.rawValue,
                 tripStartDate: list.tripStartDate,
@@ -241,6 +248,7 @@ final class ListOfflineOutbox {
             try await service.deleteList(id: listId)
         case .createItem:
             guard let item = mutation.item else { return }
+            let creatorId = membershipIdByHousehold[item.householdId] ?? item.creatorId
             let payload = ListItemInsertPayload(
                 id: item.id,
                 listId: item.listId,
@@ -249,17 +257,23 @@ final class ListOfflineOutbox {
                 isChecked: item.isChecked,
                 note: item.note,
                 sortOrder: item.sortOrder,
-                creatorId: item.creatorId
+                creatorId: creatorId
             )
             _ = try await service.createItem(payload)
         case .updateItem:
             guard let item = mutation.item else { return }
+            let completedBy: UUID?
+            if item.isChecked {
+                completedBy = membershipIdByHousehold[item.householdId] ?? item.completedBy
+            } else {
+                completedBy = nil
+            }
             let payload = ListItemUpdatePayload(
                 title: item.title,
                 isChecked: item.isChecked,
                 note: item.note,
                 sortOrder: item.sortOrder,
-                completedBy: item.completedBy,
+                completedBy: completedBy,
                 completedAt: item.completedAt
             )
             _ = try await service.updateItem(id: item.id, payload: payload)

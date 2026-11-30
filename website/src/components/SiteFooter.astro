@@ -15,7 +15,10 @@ const company = locale === "en" ? site.companyEn : `${site.companyZh} · ${site.
 <footer class="footer">
   <div class="container footer__inner">
     <div class="footer__brand">
-      <strong>{brand}</strong>
+      <strong class="footer__brand-row">
+        <img class="footer__logo" src="/logo.png" width="28" height="28" alt="" />
+        <span>{brand}</span>
+      </strong>
       <p>© {site.year} {brand}. {t.footerRights}</p>
       <p class="footer__company">{company}</p>
       <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>
@@ -41,6 +44,17 @@ const company = locale === "en" ? site.companyEn : `${site.companyZh} · ${site.
     justify-content: space-between;
     gap: 1.5rem;
     padding: 2.5rem 0 3rem;
+  }
+
+  .footer__brand-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .footer__logo {
+    width: 1.75rem;
+    height: 1.75rem;
   }
 
   .footer__brand {

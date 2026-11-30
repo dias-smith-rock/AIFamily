@@ -59,6 +59,9 @@ struct ListsHomeView: View {
                 let membershipId = appRouter.selectableHouseholds
                     .first(where: { $0.id == householdId })?
                     .membershipId ?? appRouter.selectedMembershipId
+                viewModel.setMembershipIdsByHousehold(
+                    Dictionary(uniqueKeysWithValues: appRouter.selectableHouseholds.map { ($0.id, $0.membershipId) })
+                )
                 viewModel.setHouseholdContext(
                     householdId: householdId,
                     membershipId: membershipId

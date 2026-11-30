@@ -1,4 +1,4 @@
-# Nudge — Android
+# Family Calendar — Android
 
 Native Kotlin + Jetpack Compose client in the AIFamily monorepo.
 

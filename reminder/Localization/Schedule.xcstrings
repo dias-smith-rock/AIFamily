@@ -6261,55 +6261,55 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تحقق من هويتك للوصول إلى جداول ومهام المجموعة في Nudge."
+            "value": "تحقق من هويتك للوصول إلى جداول ومهام المجموعة في Family Calendar."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verify your identity to access group schedules and tasks in Nudge."
+            "value": "Verify your identity to access group schedules and tasks in Family Calendar."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verifica tu identidad para acceder a los horarios y tareas del grupo en Nudge."
+            "value": "Verifica tu identidad para acceder a los horarios y tareas del grupo en Family Calendar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vérifiez votre identité pour accéder aux plannings et tâches de groupe dans Nudge."
+            "value": "Vérifiez votre identité pour accéder aux plannings et tâches de groupe dans Family Calendar."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nudge में समूह के शेड्यूल और कार्यों तक पहुँचने के लिए अपनी पहचान सत्यापित करें।"
+            "value": "Family Calendar में समूह के शेड्यूल और कार्यों तक पहुँचने के लिए अपनी पहचान सत्यापित करें।"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verifique sua identidade para acessar horários e tarefas do grupo no Nudge."
+            "value": "Verifique sua identidade para acessar horários e tarefas do grupo no Family Calendar."
           }
         },
         "ta": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nudge இல் குழு அட்டவணை மற்றும் பணிகளை அணுக உங்கள் அடையாளத்தை சரிபார்க்கவும்."
+            "value": "Family Calendar இல் குழு அட்டவணை மற்றும் பணிகளை அணுக உங்கள் அடையாளத்தை சரிபார்க்கவும்."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请验证身份以访问 Nudge 中的群组日程与任务。"
+            "value": "请验证身份以访问 Family Calendar 中的群组日程与任务。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請驗證身分以存取 Nudge 中的群組日程與任務。"
+            "value": "請驗證身分以存取 Family Calendar 中的群組日程與任務。"
           }
         }
       }
