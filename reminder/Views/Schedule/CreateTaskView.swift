@@ -268,6 +268,31 @@ extension Notification.Name {
     /// `object`：`UUID`（`households.id`）。群组页保存成员/档案后发出，日程列表应刷新 roster 缓存。
     static let scheduleHouseholdRosterDidChange = Notification.Name("scheduleHouseholdRosterDidChange")
     static let householdDidDisband = Notification.Name("householdDidDisband")
+    /// 任务附件增删：`userInfo["taskIdStrings"]` 为 `[String]`，`userInfo["removed"]` 为 `Bool`（默认 false=新增）。
+    static let taskAttachmentsDidChange = Notification.Name("taskAttachmentsDidChange")
+}
+
+enum TaskAttachmentChangeNotifier {
+    static func postAdded(taskIds: [UUID]) {
+        post(taskIds: taskIds, removed: false)
+    }
+
+    static func postRemoved(taskIds: [UUID]) {
+        post(taskIds: taskIds, removed: true)
+    }
+
+    private static func post(taskIds: [UUID], removed: Bool) {
+        let unique = Array(Set(taskIds))
+        guard unique.isEmpty == false else { return }
+        NotificationCenter.default.post(
+            name: .taskAttachmentsDidChange,
+            object: nil,
+            userInfo: [
+                "taskIdStrings": unique.map(\.uuidString),
+                "removed": removed,
+            ]
+        )
+    }
 }
 
 private enum RecurringTaskScope {
@@ -3445,6 +3470,10 @@ struct CreateTaskView: View {
                 ? seriesAttachmentTaskIds
                 : [updated.id]
             let recurrenceContext = recurrenceSyncContext
+            // 角标乐观更新：附件仍在后台上传时，列表返回即可显示。
+            if shouldUploadAttachments {
+                TaskAttachmentChangeNotifier.postAdded(taskIds: uploadTargetIds)
+            }
             Task {
                 do {
                     if pendingAttachmentDeletes.isEmpty == false {
@@ -3469,6 +3498,8 @@ struct CreateTaskView: View {
                                 taskIds: uploadTargetIds,
                                 uploads: uploads
                             )
+                            TaskAttachmentChangeNotifier.postAdded(taskIds: uploadTargetIds)
+                            NotificationCenter.default.post(name: .scheduleTasksDidChange, object: nil)
                         }
                     }
                     try await applyRecurrenceTransitionIfNeeded(
@@ -3477,6 +3508,9 @@ struct CreateTaskView: View {
                         householdId: householdId
                     )
                 } catch {
+                    if shouldUploadAttachments {
+                        TaskAttachmentChangeNotifier.postRemoved(taskIds: uploadTargetIds)
+                    }
                     #if DEBUG
                     print("[CreateTaskView] background attachment/recurrence sync failed: \(error.localizedDescription)")
                     #endif
@@ -3833,6 +3867,7 @@ struct CreateTaskView: View {
                 attachmentTaskIds = []
             }
             if attachmentUploadSnapshot.isEmpty == false, attachmentTaskIds.isEmpty == false {
+                TaskAttachmentChangeNotifier.postAdded(taskIds: attachmentTaskIds)
                 Task {
                     do {
                         let uploads = try await uploadAttachmentSnapshot(
@@ -3844,8 +3879,11 @@ struct CreateTaskView: View {
                                 taskIds: attachmentTaskIds,
                                 uploads: uploads
                             )
+                            TaskAttachmentChangeNotifier.postAdded(taskIds: attachmentTaskIds)
+                            NotificationCenter.default.post(name: .scheduleTasksDidChange, object: nil)
                         }
                     } catch {
+                        TaskAttachmentChangeNotifier.postRemoved(taskIds: attachmentTaskIds)
                         #if DEBUG
                         print("[CreateTaskView] background attachment upload failed: \(error.localizedDescription)")
                         #endif

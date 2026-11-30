@@ -48,6 +48,8 @@ final class ScheduleViewModel: ObservableObject {
     private var lastTaskLoadContextToken: String?
     /// 在 `task_attachments` 中有附件的任务 id（用于卡片角标）。
     @Published private(set) var taskIDsWithAttachments: Set<UUID> = []
+    /// 附件仍在后台上传时的乐观标记；`refreshAttachmentPresence` 会与服务端结果合并。
+    private var pendingOptimisticAttachmentTaskIDs: Set<UUID> = []
     /// 列表滚动时当前视野内的月份（用于顶栏动态标题）。
     @Published var currentVisibleDate: Date = Calendar.current.startOfDay(for: Date())
 
@@ -129,6 +131,7 @@ final class ScheduleViewModel: ObservableObject {
 
     private var rosterChangeCancellable: AnyCancellable?
     private var disbandCancellable: AnyCancellable?
+    private var attachmentChangeCancellable: AnyCancellable?
 
     init(
         taskService: TaskDataService,
@@ -158,6 +161,14 @@ final class ScheduleViewModel: ObservableObject {
                     self?.purgeLocalDataForDisbandedHousehold(householdId)
                 }
             }
+
+        attachmentChangeCancellable = NotificationCenter.default
+            .publisher(for: .taskAttachmentsDidChange)
+            .sink { [weak self] note in
+                Task { @MainActor [weak self] in
+                    self?.applyAttachmentChangeNotification(note)
+                }
+            }
     }
 
     func setHouseholdContext(_ householdId: UUID?) {
@@ -171,6 +182,8 @@ final class ScheduleViewModel: ObservableObject {
         }
         if householdId == nil {
             tasks = []
+            taskIDsWithAttachments = []
+            pendingOptimisticAttachmentTaskIDs = []
             householdMembers = []
             familyProfiles = []
             selectedMemberFilterIds = []
@@ -178,6 +191,12 @@ final class ScheduleViewModel: ObservableObject {
             rosterLoadedForHouseholdId = nil
             invalidateScheduleLoadPresentation()
             publishScheduleWidgetSnapshot()
+        } else if previous != householdId {
+            taskIDsWithAttachments = []
+            pendingOptimisticAttachmentTaskIDs = []
+            if rosterLoadedForHouseholdId != householdId {
+                rosterLoadedForHouseholdId = nil
+            }
         } else if rosterLoadedForHouseholdId != householdId {
             rosterLoadedForHouseholdId = nil
         }
@@ -493,17 +512,34 @@ final class ScheduleViewModel: ObservableObject {
         task.hasAttachmentURLs || taskIDsWithAttachments.contains(task.id)
     }
 
+    private func applyAttachmentChangeNotification(_ note: Notification) {
+        let strings = note.userInfo?["taskIdStrings"] as? [String] ?? []
+        let ids = Set(strings.compactMap(UUID.init(uuidString:)))
+        guard ids.isEmpty == false else { return }
+        let removed = note.userInfo?["removed"] as? Bool ?? false
+        if removed {
+            pendingOptimisticAttachmentTaskIDs.subtract(ids)
+            taskIDsWithAttachments.subtract(ids)
+        } else {
+            pendingOptimisticAttachmentTaskIDs.formUnion(ids)
+            taskIDsWithAttachments.formUnion(ids)
+        }
+    }
+
     private func refreshAttachmentPresence(for tasks: [FamilyTask]) async {
         let ids = tasks.map(\.id)
         guard ids.isEmpty == false else {
             taskIDsWithAttachments = []
+            pendingOptimisticAttachmentTaskIDs = []
             return
         }
         do {
             let found = try await TaskAttachmentSupabaseSupport.fetchTaskIDsHavingAttachments(taskIDs: ids)
-            taskIDsWithAttachments = found
+            // 服务端已确认的从乐观集合去掉；其余乐观标记在上传完成前继续显示角标。
+            pendingOptimisticAttachmentTaskIDs.subtract(found)
+            taskIDsWithAttachments = found.union(pendingOptimisticAttachmentTaskIDs)
             #if DEBUG
-            print("[ScheduleViewModel] attachment presence count=\(found.count)/\(ids.count)")
+            print("[ScheduleViewModel] attachment presence count=\(found.count)/\(ids.count) optimistic=\(pendingOptimisticAttachmentTaskIDs.count)")
             #endif
         } catch {
             #if DEBUG

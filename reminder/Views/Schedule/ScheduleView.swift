@@ -33,10 +33,14 @@ struct TaskModeDayView: View {
     @State private var interactiveDayDragOffset: CGFloat = 0
     /// 横向切日滑动进行中时抑制按钮点击，避免“滑完误触”。
     @State private var isDaySwipeGestureActive = false
+    /// 同一次拖动手势锁定单一轴向，避免斜向同时切日与纵向滚动。
+    @State private var daySwipeLockedAxis: Axis? = nil
 
     private let daySwipeSpring = Animation.spring(response: 0.34, dampingFraction: 0.88)
     private let dayDragMaxOffset: CGFloat = 96
     private let daySwipeSuppressTapClearDelayNanoseconds: UInt64 = 80_000_000
+    /// 超过该位移后判定手势轴向（pt）。
+    private let daySwipeAxisLockThreshold: CGFloat = 10
 
     let onTaskSelect: (FamilyTask) -> Void
     var onTaskComplete: ((FamilyTask) -> Void)? = nil
@@ -128,6 +132,8 @@ struct TaskModeDayView: View {
                 displayCalendar: displayCalendar,
                 taskFlowCompactGapHeight: taskFlowCompactGapHeight,
                 taskFlowLongIdleThreshold: taskFlowLongIdleThreshold,
+                verticalScrollDisabled: daySwipeLockedAxis == .horizontal,
+                horizontalStripScrollDisabled: daySwipeLockedAxis == .vertical,
                 viewModel: viewModel,
                 onTaskSelect: onTaskSelect,
                 onTaskComplete: onTaskComplete,
@@ -202,11 +208,18 @@ struct TaskModeDayView: View {
     }
 
     private var dayChangeDragGesture: some Gesture {
-        DragGesture(minimumDistance: 24, coordinateSpace: .local)
+        DragGesture(minimumDistance: 8, coordinateSpace: .local)
             .onChanged { value in
                 let horizontalTranslation = value.translation.width
                 let verticalTranslation = value.translation.height
-                guard abs(horizontalTranslation) > abs(verticalTranslation) else { return }
+                if daySwipeLockedAxis == nil {
+                    let distance = hypot(horizontalTranslation, verticalTranslation)
+                    guard distance >= daySwipeAxisLockThreshold else { return }
+                    daySwipeLockedAxis = abs(horizontalTranslation) > abs(verticalTranslation)
+                        ? .horizontal
+                        : .vertical
+                }
+                guard daySwipeLockedAxis == .horizontal else { return }
                 if isDaySwipeGestureActive == false {
                     isDaySwipeGestureActive = true
                 }
@@ -214,13 +227,14 @@ struct TaskModeDayView: View {
                 interactiveDayDragOffset = max(-dayDragMaxOffset, min(dayDragMaxOffset, damped))
             }
             .onEnded { value in
+                let lockedAxis = daySwipeLockedAxis
+                daySwipeLockedAxis = nil
                 defer { scheduleClearDaySwipeTapSuppression() }
-                let horizontalTranslation = value.translation.width
-                let verticalTranslation = value.translation.height
-                guard abs(horizontalTranslation) > abs(verticalTranslation) else {
+                guard lockedAxis == .horizontal else {
                     resetInteractiveDayDrag()
                     return
                 }
+                let horizontalTranslation = value.translation.width
                 let predicted = value.predictedEndTranslation.width
                 let effective = abs(predicted) > abs(horizontalTranslation) ? predicted : horizontalTranslation
                 if effective > 50 {
@@ -327,6 +341,8 @@ private struct TaskModeDaySchedulePane: View {
     let displayCalendar: Calendar
     let taskFlowCompactGapHeight: CGFloat
     let taskFlowLongIdleThreshold: TimeInterval
+    var verticalScrollDisabled: Bool = false
+    var horizontalStripScrollDisabled: Bool = false
     @ObservedObject var viewModel: ScheduleViewModel
     let onTaskSelect: (FamilyTask) -> Void
     var onTaskComplete: ((FamilyTask) -> Void)? = nil
@@ -393,6 +409,13 @@ private struct TaskModeDaySchedulePane: View {
                             .padding(.horizontal, 16)
                             .padding(.bottom, 24)
                         }
+                        .scrollDisabled(verticalScrollDisabled)
+                        .background {
+                            #if canImport(UIKit)
+                            VerticalScrollEnableBridge(isEnabled: verticalScrollDisabled == false)
+                                .allowsHitTesting(false)
+                            #endif
+                        }
                         .refreshable { await refreshTasks() }
                         .onAppear {
                             scrollTaskAnchorFlowToInitial(proxy: proxy, timedTasks: timedTasks, animated: false)
@@ -444,6 +467,7 @@ private struct TaskModeDaySchedulePane: View {
                 }
                 .padding(.vertical, 2)
             }
+            .scrollDisabled(horizontalStripScrollDisabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.width
@@ -466,6 +490,7 @@ private struct TaskModeDaySchedulePane: View {
             content()
                 .frame(maxWidth: .infinity, minHeight: minHeight)
         }
+        .scrollDisabled(verticalScrollDisabled)
         .refreshable { await refreshTasks() }
     }
 

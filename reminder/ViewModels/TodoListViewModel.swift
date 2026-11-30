@@ -18,6 +18,8 @@ final class TodoListViewModel: ObservableObject {
     @Published private(set) var errorMessage: String?
     /// 在 `task_attachments` 中有附件的任务 id（用于待办卡片角标）。
     @Published private(set) var taskIDsWithAttachments: Set<UUID> = []
+    /// 附件仍在后台上传时的乐观标记；与服务端刷新结果合并。
+    private var pendingOptimisticAttachmentTaskIDs: Set<UUID> = []
 
     private let taskService: TaskDataService
     private let membershipService: HouseholdMembershipDataService
@@ -28,6 +30,7 @@ final class TodoListViewModel: ObservableObject {
     /// 当前查看集合是否已有内存数据；切 Tab 回来时不重复拉网。
     private var loadedViewToken: String?
     private var reloadCancellable: AnyCancellable?
+    private var attachmentChangeCancellable: AnyCancellable?
     /// 已发起硬删、短暂屏蔽回写的任务（避免清空后即时 fetch / 缓存覆盖把条目弹回）。
     private var pendingHardDeletedTaskIDs: Set<UUID> = []
     /// `forWhomAvatarSources` 复用，避免每张便签重建字典。
@@ -49,6 +52,14 @@ final class TodoListViewModel: ObservableObject {
                     await self?.loadTasks(silent: true, force: true)
                 }
             }
+
+        attachmentChangeCancellable = NotificationCenter.default
+            .publisher(for: .taskAttachmentsDidChange)
+            .sink { [weak self] note in
+                Task { @MainActor [weak self] in
+                    self?.applyAttachmentChangeNotification(note)
+                }
+            }
     }
 
     func setHouseholdContext(_ householdId: UUID?) {
@@ -59,12 +70,15 @@ final class TodoListViewModel: ObservableObject {
             completedTasks = []
             deletedTasks = []
             taskIDsWithAttachments = []
+            pendingOptimisticAttachmentTaskIDs = []
             householdMembers = []
             familyProfiles = []
             profileByIdCache = [:]
             rosterLoadedForHouseholdId = nil
             loadedViewToken = nil
         } else if householdChanged {
+            taskIDsWithAttachments = []
+            pendingOptimisticAttachmentTaskIDs = []
             loadedViewToken = nil
             if rosterLoadedForHouseholdId != householdId {
                 rosterLoadedForHouseholdId = nil
@@ -234,17 +248,33 @@ final class TodoListViewModel: ObservableObject {
         task.hasAttachmentURLs || taskIDsWithAttachments.contains(task.id)
     }
 
+    private func applyAttachmentChangeNotification(_ note: Notification) {
+        let strings = note.userInfo?["taskIdStrings"] as? [String] ?? []
+        let ids = Set(strings.compactMap(UUID.init(uuidString:)))
+        guard ids.isEmpty == false else { return }
+        let removed = note.userInfo?["removed"] as? Bool ?? false
+        if removed {
+            pendingOptimisticAttachmentTaskIDs.subtract(ids)
+            taskIDsWithAttachments.subtract(ids)
+        } else {
+            pendingOptimisticAttachmentTaskIDs.formUnion(ids)
+            taskIDsWithAttachments.formUnion(ids)
+        }
+    }
+
     private func refreshAttachmentPresence(for tasks: [FamilyTask]) async {
         let ids = tasks.map(\.id)
         guard ids.isEmpty == false else {
             taskIDsWithAttachments = []
+            pendingOptimisticAttachmentTaskIDs = []
             return
         }
         do {
             let found = try await TaskAttachmentSupabaseSupport.fetchTaskIDsHavingAttachments(taskIDs: ids)
-            taskIDsWithAttachments = found
+            pendingOptimisticAttachmentTaskIDs.subtract(found)
+            taskIDsWithAttachments = found.union(pendingOptimisticAttachmentTaskIDs)
             #if DEBUG
-            print("[TodoListViewModel] attachment presence count=\(found.count)/\(ids.count)")
+            print("[TodoListViewModel] attachment presence count=\(found.count)/\(ids.count) optimistic=\(pendingOptimisticAttachmentTaskIDs.count)")
             #endif
         } catch {
             #if DEBUG

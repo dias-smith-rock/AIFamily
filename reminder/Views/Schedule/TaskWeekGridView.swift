@@ -181,6 +181,10 @@ struct TaskWeekGridView: View {
                 weekSwipeUnlockTask?.cancel()
                 weekSwipeUnlockTask = nil
             }
+            #if canImport(UIKit)
+            NestedScrollAxisLockBridge()
+                .allowsHitTesting(false)
+            #endif
         }
         .allowsHitTesting(isAdjacentWeekPagesReady && isRecenteringPager == false)
         .onAppear {
