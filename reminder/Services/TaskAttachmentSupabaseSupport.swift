@@ -136,6 +136,7 @@ enum TaskAttachmentSupabaseSupport {
             .order("created_at", ascending: true)
             .execute()
             .value
+        TaskAttachmentLocalCache.save(rows, for: taskId)
         return rows
         #else
         _ = taskId
@@ -181,7 +182,7 @@ enum TaskAttachmentSupabaseSupport {
     }
 
     @MainActor
-    static func deleteRecords(ids: [UUID]) async throws {
+    static func deleteRecords(ids: [UUID], invalidateTaskIds: [UUID] = []) async throws {
         guard ids.isEmpty == false else { return }
 
         #if canImport(Supabase)
@@ -191,8 +192,10 @@ enum TaskAttachmentSupabaseSupport {
             .delete()
             .in("id", values: idStrings)
             .execute()
+        TaskAttachmentLocalCache.remove(taskIds: invalidateTaskIds)
         #else
         _ = ids
+        _ = invalidateTaskIds
         throw TaskAttachmentSupabaseError.sdkUnavailable
         #endif
     }
@@ -231,6 +234,8 @@ enum TaskAttachmentSupabaseSupport {
                 .from("task_attachments")
                 .insert(rows)
                 .execute()
+            // 写入后清本地元数据，下次打开详情会拉最新列表。
+            TaskAttachmentLocalCache.remove(taskIds: uniqueTaskIds)
             print("✅ 附件记录写入数据库成功！")
         } catch {
             print("❌ 附件表写入彻底失败，报错详情: \(error)")
@@ -319,6 +324,7 @@ enum TaskAttachmentSupabaseSupport {
             .in("task_id", values: taskIdStrings)
             .in("file_url", values: uniqueURLs)
             .execute()
+        TaskAttachmentLocalCache.remove(taskIds: uniqueTaskIds)
         #else
         _ = uniqueURLs
         _ = uniqueTaskIds

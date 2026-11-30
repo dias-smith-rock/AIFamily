@@ -2382,6 +2382,10 @@ struct CreateTaskView: View {
             attachmentsToDelete = []
             return
         }
+        if let cached = await TaskAttachmentLocalCache.load(taskId: taskId) {
+            existingAttachments = cached
+            attachmentsToDelete = []
+        }
         do {
             existingAttachments = try await TaskAttachmentSupabaseSupport.fetchRecords(taskId: taskId)
             attachmentsToDelete = []
@@ -3479,7 +3483,8 @@ struct CreateTaskView: View {
                     if pendingAttachmentDeletes.isEmpty == false {
                         let deletedFileURLs = pendingAttachmentDeletes.map(\.fileUrl)
                         try await TaskAttachmentSupabaseSupport.deleteRecords(
-                            ids: pendingAttachmentDeletes.map(\.id)
+                            ids: pendingAttachmentDeletes.map(\.id),
+                            invalidateTaskIds: uploadTargetIds
                         )
                         if scope == .thisAndFuture, seriesAttachmentTaskIds.isEmpty == false {
                             try await TaskAttachmentSupabaseSupport.deleteRecords(

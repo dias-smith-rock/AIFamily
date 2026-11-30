@@ -12,13 +12,15 @@ struct TaskAttachmentThumbnailView: View {
             .targetCache(TaskAttachmentImageLoading.thumbnailImageCache)
             .cacheOriginalImage(false)
             .backgroundDecode(true)
+            // 磁盘命中时同步读出，避免每次打开详情都先闪 ProgressView。
+            .loadDiskFileSynchronously()
             .placeholder {
                 thumbnailPlaceholder(showProgress: true)
             }
             .onFailureView {
                 thumbnailPlaceholder(systemName: "photo.badge.exclamationmark", showProgress: false)
             }
-            .fade(duration: 0.15)
+            .fade(duration: 0.08)
             .resizable()
             .scaledToFill()
             .frame(width: length, height: length)
