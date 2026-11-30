@@ -1,0 +1,29 @@
+# GitHub Pages default Jekyll build uses the repo root.
+# This monorepo is not a Jekyll site — exclude app/source trees so Astro
+# front matter (e.g. website/**/*.astro) is not parsed as invalid YAML.
+# Marketing site is built with Astro (see website/) and deployed via Vercel
+# or .github/workflows/deploy-website-pages.yml.
+title: Family Calendar
+exclude:
+  - AIFamily-Backend
+  - ScheduleWidget
+  - ScheduleWidgetShared
+  - android
+  - docs
+  - localization
+  - marketing
+  - reminder
+  - reminder.xcodeproj
+  - reminderTests
+  - reminderUnitTests
+  - scripts
+  - shared
+  - supabase
+  - tests
+  - web
+  - website
+  - .cursor
+  - .venv-translate
+  - node_modules
+  - vendor
+  - "*.xcodeproj"
