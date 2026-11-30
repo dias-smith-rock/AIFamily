@@ -295,6 +295,13 @@ enum CreateTaskEmbedMode {
     case embeddedInParent
 }
 
+/// 附件上传快照：仅保留已编码 JPEG，与表单 `@State` 解耦，防止清空选区后后台 Task 读空。
+private struct PendingAttachmentUploadSnapshot: Sendable {
+    let jpegData: [Data]
+
+    var isEmpty: Bool { jpegData.isEmpty }
+}
+
 struct CreateTaskView: View {
     @State private var showingVoiceTaskDraft = false
     @Environment(\.dismiss) private var dismiss
@@ -2319,6 +2326,30 @@ struct CreateTaskView: View {
         selectedItems = []
     }
 
+    /// 相册选图写入 `selectedImages`；AI 识图等可能只带 JPEG Data。两者任一非空即需上传。
+    private var hasPendingAttachmentUploads: Bool {
+        selectedImages.isEmpty == false || selectedAttachmentJPEGData.isEmpty == false
+    }
+
+    /// 在清空选区 / dismiss 前快照 JPEG，避免后台 Task 读到空数组。
+    private func makePendingAttachmentUploadSnapshot() -> PendingAttachmentUploadSnapshot {
+        let uploadLimit = max(0, maxTaskAttachments - existingAttachments.count)
+        if selectedAttachmentJPEGData.isEmpty == false {
+            let data = Array(selectedAttachmentJPEGData.prefix(uploadLimit))
+            if selectedImages.isEmpty || data.count == selectedImages.count {
+                return PendingAttachmentUploadSnapshot(jpegData: data)
+            }
+        }
+        let images = Array(selectedImages.prefix(uploadLimit))
+        let encoded: [Data] = images.compactMap { image in
+            if appRouter.hasPremiumAccess {
+                return CameraImageCompression.compressForUploadPremium(image)
+            }
+            return CameraImageCompression.compressForUpload(image)
+        }
+        return PendingAttachmentUploadSnapshot(jpegData: encoded)
+    }
+
     @MainActor
     private func loadExistingAttachmentsIfNeeded() async {
         guard let taskId = editingTask?.id else {
@@ -2338,18 +2369,21 @@ struct CreateTaskView: View {
 
     @MainActor
     private func uploadSelectedAttachments(householdId: UUID) async throws -> [TaskAttachmentSupabaseSupport.UploadedFile] {
-        let uploadLimit = max(0, maxTaskAttachments - existingAttachments.count)
-        let cappedImages = Array(selectedImages.prefix(uploadLimit))
-        let cappedData = Array(selectedAttachmentJPEGData.prefix(uploadLimit))
+        try await uploadAttachmentSnapshot(
+            makePendingAttachmentUploadSnapshot(),
+            householdId: householdId
+        )
+    }
 
-        if cappedData.count == cappedImages.count, cappedData.isEmpty == false {
-            return try await TaskAttachmentSupabaseSupport.uploadJPEGData(cappedData, householdId: householdId)
-        }
-
-        return try await TaskAttachmentSupabaseSupport.uploadImages(
-            cappedImages,
-            householdId: householdId,
-            usePremiumQuality: appRouter.hasPremiumAccess
+    @MainActor
+    private func uploadAttachmentSnapshot(
+        _ snapshot: PendingAttachmentUploadSnapshot,
+        householdId: UUID
+    ) async throws -> [TaskAttachmentSupabaseSupport.UploadedFile] {
+        guard snapshot.jpegData.isEmpty == false else { return [] }
+        return try await TaskAttachmentSupabaseSupport.uploadJPEGData(
+            snapshot.jpegData,
+            householdId: householdId
         )
     }
 
@@ -3272,7 +3306,10 @@ struct CreateTaskView: View {
 
         do {
             let pendingAttachmentDeletes = attachmentsToDelete
-            let hasPendingAttachmentUploads = selectedAttachmentJPEGData.isEmpty == false
+            let shouldUploadAttachments = hasPendingAttachmentUploads
+            let attachmentUploadSnapshot = shouldUploadAttachments
+                ? makePendingAttachmentUploadSnapshot()
+                : PendingAttachmentUploadSnapshot(jpegData: [])
             let updated: FamilyTask
             var seriesAttachmentTaskIds: [UUID] = []
 
@@ -3422,8 +3459,11 @@ struct CreateTaskView: View {
                             )
                         }
                     }
-                    if hasPendingAttachmentUploads {
-                        let uploads = try await uploadSelectedAttachments(householdId: householdId)
+                    if attachmentUploadSnapshot.isEmpty == false {
+                        let uploads = try await uploadAttachmentSnapshot(
+                            attachmentUploadSnapshot,
+                            householdId: householdId
+                        )
                         if uploads.isEmpty == false {
                             try await persistAttachmentRecords(
                                 taskIds: uploadTargetIds,
@@ -3453,7 +3493,7 @@ struct CreateTaskView: View {
             if pendingAttachmentDeletes.isEmpty == false {
                 attachmentsToDelete = []
             }
-            if hasPendingAttachmentUploads {
+            if shouldUploadAttachments {
                 clearAttachmentSelection()
             }
             NotificationCenter.default.post(name: .scheduleTasksDidChange, object: nil)
@@ -3673,7 +3713,10 @@ struct CreateTaskView: View {
         do {
             let now = Date()
             let creatorId = creatorMembershipId
-            let hasPendingAttachmentUploads = selectedAttachmentJPEGData.isEmpty == false
+            let shouldUploadAttachments = hasPendingAttachmentUploads
+            let attachmentUploadSnapshot = shouldUploadAttachments
+                ? makePendingAttachmentUploadSnapshot()
+                : PendingAttachmentUploadSnapshot(jpegData: [])
             let recurrence = resolvedRecurrenceRuleForPayload()
             if isFlexibleMode, recurrence != nil {
                 errorMessage = L10n.Common.flexibleToDosDonTSupportRecurrence.string(locale: locale)
@@ -3789,10 +3832,13 @@ struct CreateTaskView: View {
             } else {
                 attachmentTaskIds = []
             }
-            if hasPendingAttachmentUploads, attachmentTaskIds.isEmpty == false {
+            if attachmentUploadSnapshot.isEmpty == false, attachmentTaskIds.isEmpty == false {
                 Task {
                     do {
-                        let uploads = try await uploadSelectedAttachments(householdId: householdId)
+                        let uploads = try await uploadAttachmentSnapshot(
+                            attachmentUploadSnapshot,
+                            householdId: householdId
+                        )
                         if uploads.isEmpty == false {
                             try await persistAttachmentRecords(
                                 taskIds: attachmentTaskIds,
@@ -3808,7 +3854,7 @@ struct CreateTaskView: View {
             }
 
             AnalyticsManager.logTaskCreated(
-                hasAttachment: hasPendingAttachmentUploads,
+                hasAttachment: shouldUploadAttachments,
                 householdId: householdId,
                 taskType: AnalyticsManager.analyticsTaskType(isFlexible: isFlexibleMode)
             )
