@@ -700,6 +700,7 @@ struct TaskListView: View {
     private var scheduleOptionsMenu: some View {
         Menu {
             Section {
+                #if DEBUG
                 Button {
                     if PremiumLimits.canUseAIPhotoTaskCreation(hasPremium: appRouter.hasPremiumAccess) {
                         viewModel.isShowingCamera = true
@@ -714,6 +715,7 @@ struct TaskListView: View {
                         isShowingVoiceCreation = true
                     } else { appRouter.presentPremiumUpgrade() }
                 }
+                #endif
                 ForEach(CalendarViewMode.menuCases, id: \.self) { mode in
                     Button {
                         setCurrentViewMode(mode)
