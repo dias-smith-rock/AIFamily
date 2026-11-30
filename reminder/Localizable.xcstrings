@@ -34,13 +34,28 @@
     "Amount" : {
 
     },
+    "Cancel" : {
+
+    },
     "Category" : {
 
     },
     "channel: %@" : {
 
     },
+    "Create task by voice" : {
+
+    },
+    "English" : {
+
+    },
     "nonce: %@" : {
+
+    },
+    "Only the confirmed text will be sent to the cloud service. Audio is not uploaded." : {
+
+    },
+    "Preparing task draft…" : {
 
     },
     "Pro" : {
@@ -52,7 +67,49 @@
     "token: %@" : {
 
     },
+    "Upload text and recognize" : {
+
+    },
+    "Use cloud recognition (uploads photo)" : {
+
+    },
+    "Use cloud recognition?" : {
+
+    },
     "valid: %@" : {
+
+    },
+    "停止录音" : {
+
+    },
+    "取消" : {
+
+    },
+    "开始说话" : {
+
+    },
+    "普通话" : {
+
+    },
+    "核对并编辑文字" : {
+
+    },
+    "生成草稿" : {
+
+    },
+    "系统语言" : {
+
+    },
+    "繁體中文" : {
+
+    },
+    "识别语言" : {
+
+    },
+    "语音在设备上识别，不上传录音。不支持的语言可直接输入文字。" : {
+
+    },
+    "说话创建任务" : {
 
     }
   },
