@@ -357,6 +357,7 @@ struct TaskListView: View {
                 // 日/周侧滑仅本地按日过滤，勿在此 loadTasks（会清空列表并打网，易卡死）。
             }
             .onReceive(NotificationCenter.default.publisher(for: .scheduleTasksDidChange)) { _ in
+                ScheduleFreezeProbe.log("scheduleTasksDidChange.received")
                 Task {
                     await viewModel.loadTasks(silent: true)
                 }
@@ -379,7 +380,34 @@ struct TaskListView: View {
             scheduleModeContent
             if viewModel.shouldBlockSchedulePresentation {
                 ScheduleInitialLoadingView(locale: locale)
+                    .onAppear {
+                        ScheduleFreezeProbe.log("initialLoadingOverlay.appear", [
+                            "taskCount": "\(viewModel.tasks.count)",
+                            "isLoading": viewModel.isLoading ? "1" : "0",
+                            "hasCompletedInitial": viewModel.hasCompletedInitialScheduleLoad ? "1" : "0",
+                        ])
+                    }
+                    .onDisappear {
+                        ScheduleFreezeProbe.log("initialLoadingOverlay.disappear", [
+                            "taskCount": "\(viewModel.tasks.count)",
+                            "hasCompletedInitial": viewModel.hasCompletedInitialScheduleLoad ? "1" : "0",
+                        ])
+                    }
             }
+        }
+        .onChange(of: viewModel.shouldBlockSchedulePresentation) { _, blocked in
+            ScheduleFreezeProbe.log("shouldBlockSchedulePresentation", [
+                "blocked": blocked ? "1" : "0",
+                "taskCount": "\(viewModel.tasks.count)",
+                "isLoading": viewModel.isLoading ? "1" : "0",
+            ])
+        }
+        .onChange(of: viewModel.isLoading) { _, loading in
+            ScheduleFreezeProbe.log("isLoading", [
+                "loading": loading ? "1" : "0",
+                "taskCount": "\(viewModel.tasks.count)",
+                "blockPresentation": viewModel.shouldBlockSchedulePresentation ? "1" : "0",
+            ])
         }
     }
 
@@ -920,8 +948,19 @@ struct TaskListView: View {
 
     @MainActor
     private func refreshTasks() async {
-        await LocalFirstSyncCoordinator.syncNow(reason: "pullToRefreshSchedule")
-        await viewModel.loadTasks(silent: true)
+        let token = ScheduleFreezeProbe.begin("taskList.refreshTasks", [
+            "taskCount": "\(viewModel.tasks.count)",
+            "blockPresentation": viewModel.shouldBlockSchedulePresentation ? "1" : "0",
+        ])
+        // loadTasks 内已 flush；勿再 syncNow（会再发通知并发二次 load，易让 refreshable 挂住）。
+        await AsyncTimeout.bounded(seconds: 12) {
+            await viewModel.loadTasks(silent: true)
+        }
+        ScheduleFreezeProbe.end(token, "taskList.refreshTasks", [
+            "taskCount": "\(viewModel.tasks.count)",
+            "blockPresentation": viewModel.shouldBlockSchedulePresentation ? "1" : "0",
+            "isLoading": viewModel.isLoading ? "1" : "0",
+        ])
     }
 
     private func completeTaskFromContextMenu(_ task: FamilyTask) {

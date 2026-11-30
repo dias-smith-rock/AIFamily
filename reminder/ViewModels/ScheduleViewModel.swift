@@ -374,6 +374,10 @@ final class ScheduleViewModel: ObservableObject {
     }
 
     private func invalidateScheduleLoadPresentation() {
+        ScheduleFreezeProbe.log("invalidateScheduleLoadPresentation", [
+            "taskCount": "\(tasks.count)",
+            "wasCompleted": hasCompletedInitialScheduleLoad ? "1" : "0",
+        ])
         hasCompletedInitialScheduleLoad = false
         lastTaskLoadContextToken = nil
     }
@@ -389,7 +393,21 @@ final class ScheduleViewModel: ObservableObject {
     }
 
     func loadTasks(silent: Bool = false) async {
-        defer { publishScheduleWidgetSnapshot() }
+        let probe = ScheduleFreezeProbe.begin("loadTasks", [
+            "silent": silent ? "1" : "0",
+            "taskCount": "\(tasks.count)",
+            "hasCompletedInitial": hasCompletedInitialScheduleLoad ? "1" : "0",
+        ])
+        defer {
+            publishScheduleWidgetSnapshot()
+            ScheduleFreezeProbe.end(probe, "loadTasks", [
+                "silent": silent ? "1" : "0",
+                "taskCount": "\(tasks.count)",
+                "hasCompletedInitial": hasCompletedInitialScheduleLoad ? "1" : "0",
+                "isLoading": isLoading ? "1" : "0",
+                "blockPresentation": shouldBlockSchedulePresentation ? "1" : "0",
+            ])
+        }
         let householdIds = effectiveViewHouseholdIds
         guard householdIds.isEmpty == false else {
             tasks = []
@@ -405,6 +423,9 @@ final class ScheduleViewModel: ObservableObject {
         if contextChanged {
             lastTaskLoadContextToken = contextToken
             hasCompletedInitialScheduleLoad = false
+            ScheduleFreezeProbe.log("loadTasks.contextChangedCleared", [
+                "householdCount": "\(householdIds.count)",
+            ])
             // 先清再灌缓存，避免短暂混入上一组组织的任务。
             tasks = []
         }

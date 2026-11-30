@@ -30,17 +30,8 @@ struct TaskModeDayView: View {
     /// 横向全天列表可视区域宽度，用于单卡宽度与下方 `TaskCardView` 一致。
     @State private var allDayCardSlotWidth: CGFloat = 0
     @State private var daySlideInsertionEdge: Edge = .trailing
-    @State private var interactiveDayDragOffset: CGFloat = 0
-    /// 横向切日滑动进行中时抑制按钮点击，避免“滑完误触”。
-    @State private var isDaySwipeGestureActive = false
-    /// 同一次拖动手势锁定单一轴向，避免斜向同时切日与纵向滚动。
-    @State private var daySwipeLockedAxis: Axis? = nil
 
     private let daySwipeSpring = Animation.spring(response: 0.34, dampingFraction: 0.88)
-    private let dayDragMaxOffset: CGFloat = 96
-    private let daySwipeSuppressTapClearDelayNanoseconds: UInt64 = 80_000_000
-    /// 超过该位移后判定手势轴向（pt）。
-    private let daySwipeAxisLockThreshold: CGFloat = 10
 
     let onTaskSelect: (FamilyTask) -> Void
     var onTaskComplete: ((FamilyTask) -> Void)? = nil
@@ -119,35 +110,52 @@ struct TaskModeDayView: View {
     }
 
     private var dayContentHost: some View {
-        ZStack(alignment: .top) {
-            TaskModeDaySchedulePane(
-                selectedDay: selectedDay,
-                selectedDate: $selectedDate,
-                dayTasks: selectedDateTasks,
-                isLoading: viewModel.isLoading,
-                errorMessage: viewModel.errorMessage,
-                allDayCardSlotWidth: $allDayCardSlotWidth,
-                resolvedAllDayCardWidth: resolvedAllDayCardWidth,
-                locale: locale,
-                displayCalendar: displayCalendar,
-                taskFlowCompactGapHeight: taskFlowCompactGapHeight,
-                taskFlowLongIdleThreshold: taskFlowLongIdleThreshold,
-                verticalScrollDisabled: daySwipeLockedAxis == .horizontal,
-                horizontalStripScrollDisabled: daySwipeLockedAxis == .vertical,
-                viewModel: viewModel,
-                onTaskSelect: onTaskSelect,
-                onTaskComplete: onTaskComplete,
-                onTaskDelete: onTaskDelete,
-                onRefresh: onRefresh
-            )
-            .id(selectedDay)
-            .transition(dayContentTransition)
+        #if canImport(UIKit)
+        DaySwipeFollowContainer(
+            onCommitDayDelta: { delta in
+                if delta < 0 {
+                    goToPreviousDay()
+                } else if delta > 0 {
+                    goToNextDay()
+                }
+            }
+        ) {
+            daySchedulePane
+                .id(selectedDay)
+                .transition(dayContentTransition)
         }
         .animation(daySwipeSpring, value: selectedDay)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .offset(x: interactiveDayDragOffset)
         .clipped()
-        .simultaneousGesture(dayChangeDragGesture)
+        #else
+        daySchedulePane
+            .id(selectedDay)
+            .transition(dayContentTransition)
+            .animation(daySwipeSpring, value: selectedDay)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .clipped()
+        #endif
+    }
+
+    private var daySchedulePane: some View {
+        TaskModeDaySchedulePane(
+            selectedDay: selectedDay,
+            selectedDate: $selectedDate,
+            dayTasks: selectedDateTasks,
+            isLoading: viewModel.isLoading,
+            errorMessage: viewModel.errorMessage,
+            allDayCardSlotWidth: $allDayCardSlotWidth,
+            resolvedAllDayCardWidth: resolvedAllDayCardWidth,
+            locale: locale,
+            displayCalendar: displayCalendar,
+            taskFlowCompactGapHeight: taskFlowCompactGapHeight,
+            taskFlowLongIdleThreshold: taskFlowLongIdleThreshold,
+            viewModel: viewModel,
+            onTaskSelect: onTaskSelect,
+            onTaskComplete: onTaskComplete,
+            onTaskDelete: onTaskDelete,
+            onRefresh: onRefresh
+        )
     }
 
     private var dayContentTransition: AnyTransition {
@@ -207,59 +215,6 @@ struct TaskModeDayView: View {
         ScheduleWeekCalendar.startOfWeek(for: date, calendar: cal)
     }
 
-    private var dayChangeDragGesture: some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .local)
-            .onChanged { value in
-                let horizontalTranslation = value.translation.width
-                let verticalTranslation = value.translation.height
-                if daySwipeLockedAxis == nil {
-                    let distance = hypot(horizontalTranslation, verticalTranslation)
-                    guard distance >= daySwipeAxisLockThreshold else { return }
-                    daySwipeLockedAxis = abs(horizontalTranslation) > abs(verticalTranslation)
-                        ? .horizontal
-                        : .vertical
-                }
-                guard daySwipeLockedAxis == .horizontal else { return }
-                if isDaySwipeGestureActive == false {
-                    isDaySwipeGestureActive = true
-                }
-                let damped = horizontalTranslation * 0.55
-                interactiveDayDragOffset = max(-dayDragMaxOffset, min(dayDragMaxOffset, damped))
-            }
-            .onEnded { value in
-                let lockedAxis = daySwipeLockedAxis
-                daySwipeLockedAxis = nil
-                defer { scheduleClearDaySwipeTapSuppression() }
-                guard lockedAxis == .horizontal else {
-                    resetInteractiveDayDrag()
-                    return
-                }
-                let horizontalTranslation = value.translation.width
-                let predicted = value.predictedEndTranslation.width
-                let effective = abs(predicted) > abs(horizontalTranslation) ? predicted : horizontalTranslation
-                if effective > 50 {
-                    goToPreviousDay()
-                } else if effective < -50 {
-                    goToNextDay()
-                } else {
-                    resetInteractiveDayDrag()
-                }
-            }
-    }
-
-    private func scheduleClearDaySwipeTapSuppression() {
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: daySwipeSuppressTapClearDelayNanoseconds)
-            isDaySwipeGestureActive = false
-        }
-    }
-
-    private func resetInteractiveDayDrag() {
-        withAnimation(daySwipeSpring) {
-            interactiveDayDragOffset = 0
-        }
-    }
-
     private func goToPreviousDay() {
         let calendar = displayCalendar
         guard let newDate = calendar.date(byAdding: .day, value: -1, to: selectedDay) else { return }
@@ -274,13 +229,12 @@ struct TaskModeDayView: View {
 
     private func applySelectedDate(_ day: Date, insertionEdge: Edge) {
         let normalized = dayID(for: day)
-        guard normalized != selectedDay else {
-            resetInteractiveDayDrag()
-            return
-        }
+        guard normalized != selectedDay else { return }
         daySlideInsertionEdge = insertionEdge
+        ScheduleFreezeProbe.log("daySwipe.applySelectedDate", [
+            "edge": insertionEdge == .leading ? "leading" : "trailing",
+        ])
         withAnimation(daySwipeSpring) {
-            interactiveDayDragOffset = 0
             selectedDate = normalized
         }
     }
@@ -293,12 +247,23 @@ struct TaskModeDayView: View {
     }
 
     private func refreshTasks() async {
+        let token = ScheduleFreezeProbe.begin("dayPane.refreshable", [
+            "hasOnRefresh": onRefresh == nil ? "0" : "1",
+            "blockPresentation": viewModel.shouldBlockSchedulePresentation ? "1" : "0",
+            "isLoading": viewModel.isLoading ? "1" : "0",
+            "taskCount": "\(viewModel.tasks.count)",
+        ])
         if let onRefresh {
             await onRefresh()
         } else {
-            await LocalFirstSyncCoordinator.syncNow(reason: "pullToRefreshScheduleDay")
-            await viewModel.loadTasks(silent: true)
+            await AsyncTimeout.bounded(seconds: 12) {
+                await viewModel.loadTasks(silent: true)
+            }
         }
+        ScheduleFreezeProbe.end(token, "dayPane.refreshable", [
+            "blockPresentation": viewModel.shouldBlockSchedulePresentation ? "1" : "0",
+            "isLoading": viewModel.isLoading ? "1" : "0",
+        ])
     }
 
     private var selectedDateTasks: [FamilyTask] {
@@ -341,8 +306,6 @@ private struct TaskModeDaySchedulePane: View {
     let displayCalendar: Calendar
     let taskFlowCompactGapHeight: CGFloat
     let taskFlowLongIdleThreshold: TimeInterval
-    var verticalScrollDisabled: Bool = false
-    var horizontalStripScrollDisabled: Bool = false
     @ObservedObject var viewModel: ScheduleViewModel
     let onTaskSelect: (FamilyTask) -> Void
     var onTaskComplete: ((FamilyTask) -> Void)? = nil
@@ -409,13 +372,6 @@ private struct TaskModeDaySchedulePane: View {
                             .padding(.horizontal, 16)
                             .padding(.bottom, 24)
                         }
-                        .scrollDisabled(verticalScrollDisabled)
-                        .background {
-                            #if canImport(UIKit)
-                            VerticalScrollEnableBridge(isEnabled: verticalScrollDisabled == false)
-                                .allowsHitTesting(false)
-                            #endif
-                        }
                         .refreshable { await refreshTasks() }
                         .onAppear {
                             scrollTaskAnchorFlowToInitial(proxy: proxy, timedTasks: timedTasks, animated: false)
@@ -467,7 +423,6 @@ private struct TaskModeDaySchedulePane: View {
                 }
                 .padding(.vertical, 2)
             }
-            .scrollDisabled(horizontalStripScrollDisabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.width
@@ -490,17 +445,21 @@ private struct TaskModeDaySchedulePane: View {
             content()
                 .frame(maxWidth: .infinity, minHeight: minHeight)
         }
-        .scrollDisabled(verticalScrollDisabled)
         .refreshable { await refreshTasks() }
     }
 
     private func refreshTasks() async {
+        let token = ScheduleFreezeProbe.begin("dayStatus.refreshable", [
+            "hasOnRefresh": onRefresh == nil ? "0" : "1",
+        ])
         if let onRefresh {
             await onRefresh()
         } else {
-            await LocalFirstSyncCoordinator.syncNow(reason: "pullToRefreshScheduleList")
-            await viewModel.loadTasks(silent: true)
+            await AsyncTimeout.bounded(seconds: 12) {
+                await viewModel.loadTasks(silent: true)
+            }
         }
+        ScheduleFreezeProbe.end(token, "dayStatus.refreshable")
     }
 
     private func scrollTaskAnchorFlowToInitial(

@@ -181,10 +181,6 @@ struct TaskWeekGridView: View {
                 weekSwipeUnlockTask?.cancel()
                 weekSwipeUnlockTask = nil
             }
-            #if canImport(UIKit)
-            NestedScrollAxisLockBridge()
-                .allowsHitTesting(false)
-            #endif
         }
         .allowsHitTesting(isAdjacentWeekPagesReady && isRecenteringPager == false)
         .onAppear {
@@ -431,8 +427,9 @@ struct TaskWeekGridView: View {
     private func refreshTasks() async {
         if let onRefresh {
             await onRefresh()
-        } else {
-            await LocalFirstSyncCoordinator.syncNow(reason: "pullToRefreshScheduleWeek")
+            return
+        }
+        await AsyncTimeout.bounded(seconds: 12) {
             await viewModel.loadTasks(silent: true)
         }
     }
@@ -506,7 +503,9 @@ private struct WeekAgendaScrollArea: View {
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
         }
         .refreshable {
+            let token = ScheduleFreezeProbe.begin("weekAgenda.refreshable")
             await onRefresh()
+            ScheduleFreezeProbe.end(token, "weekAgenda.refreshable")
         }
     }
 

@@ -27,15 +27,22 @@ enum LocalFirstSyncCoordinator {
             #if DEBUG
             print("[LocalFirstSync] skip offline reason=\(reason)")
             #endif
+            ScheduleFreezeProbe.log("syncNow.skipOffline", ["reason": reason])
             return
         }
         guard isSyncing == false else {
             pendingReason = reason
+            ScheduleFreezeProbe.log("syncNow.busyQueued", ["reason": reason])
             return
         }
         isSyncing = true
+        let probe = ScheduleFreezeProbe.begin("syncNow", ["reason": reason])
         defer {
             isSyncing = false
+            ScheduleFreezeProbe.end(probe, "syncNow", [
+                "reason": reason,
+                "taskPending": "\(TaskOfflineOutbox.shared.pendingCount)",
+            ])
             if let pending = pendingReason {
                 pendingReason = nil
                 Task { await syncNow(reason: pending) }
@@ -46,6 +53,7 @@ enum LocalFirstSyncCoordinator {
         print("[LocalFirstSync] begin reason=\(reason)")
         #endif
         await flushOutboxesOnly(reason: reason)
+        ScheduleFreezeProbe.log("syncNow.postNotifications", ["reason": reason])
         NotificationCenter.default.post(name: .scheduleTasksDidChange, object: nil)
         NotificationCenter.default.post(name: .plannerListsDidChange, object: nil)
         #if DEBUG

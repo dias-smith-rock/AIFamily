@@ -71,12 +71,6 @@ struct TaskMonthView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                #if canImport(UIKit)
-                NestedScrollAxisLockBridge()
-                    .allowsHitTesting(false)
-                #endif
-            }
             .allowsHitTesting(isRecenteringPager == false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
