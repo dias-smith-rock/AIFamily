@@ -290,14 +290,32 @@ struct SupabaseTaskDataService: TaskDataService {
     func fetchTasks(in householdId: UUID) async throws -> [FamilyTask] {
         #if canImport(Supabase)
         // 不添加基于 `involved_member_ids` + `auth.uid()` 的过滤：`involved_member_ids` 为 membership id 数组，与 user id 维度不同；隔离交给 RLS。
-        let response: [FamilyTask] = try await provider.client
-            .from(SupabaseTable.tasks)
-            .select()
-            .eq("household_id", value: householdId.uuidString)
-            .order("due_date", ascending: true)
-            .execute()
-            .value
-        return response.map(Self.normalizeInvolvedMemberIdsForRowSemantics)
+        // PostgREST 默认最多 1000 行。灵活待办 `due_date` 为空，按开始时间升序会排在有日期的日程之后，
+        // 家庭任务超过 1000 条时待办整页被截掉。按页拉全，并用 id 作次序键避免翻页漏行、重行。
+        let pageSize = 1000
+        let maxPages = 20
+        var merged: [FamilyTask] = []
+        var seen = Set<UUID>()
+        var offset = 0
+        for _ in 0..<maxPages {
+            let page: [FamilyTask] = try await provider.client
+                .from(SupabaseTable.tasks)
+                .select()
+                .eq("household_id", value: householdId.uuidString)
+                .order("due_date", ascending: true, nullsFirst: false)
+                .order("id", ascending: true)
+                .range(from: offset, to: offset + pageSize - 1)
+                .execute()
+                .value
+            for task in page.map(Self.normalizeInvolvedMemberIdsForRowSemantics) where seen.insert(task.id).inserted {
+                merged.append(task)
+            }
+            if page.count < pageSize {
+                break
+            }
+            offset += pageSize
+        }
+        return merged
         #else
         _ = householdId
         throw SupabaseServiceError.sdkUnavailable
