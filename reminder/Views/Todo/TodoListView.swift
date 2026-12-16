@@ -269,9 +269,6 @@ struct TodoListView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             HStack(spacing: 12) {
-                FamilyPrintToolbarButton { delivery in
-                    Task { await printCurrentWorkspace(delivery: delivery) }
-                }
                 if showsTodosWorkspace {
                     Button {
                         isShowingSearch = true
@@ -431,6 +428,32 @@ struct TodoListView: View {
 
     private var todoOptionsMenu: some View {
         Menu {
+            Section {
+                Button {
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(80))
+                        await printCurrentWorkspace(delivery: .printer)
+                    }
+                } label: {
+                    Label {
+                        Text(L10n.Common.print.localized)
+                    } icon: {
+                        Image(systemName: "printer")
+                    }
+                }
+                Button {
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(80))
+                        await printCurrentWorkspace(delivery: .pdf)
+                    }
+                } label: {
+                    Label {
+                        Text(L10n.Common.saveAsPDF.localized)
+                    } icon: {
+                        Image(systemName: "arrow.down.doc")
+                    }
+                }
+            }
             if showsTodosWorkspace {
                 Section {
                     Button {
@@ -484,29 +507,28 @@ struct TodoListView: View {
         .buttonStyle(.plain)
     }
 
-    /// 待办底栏：safeAreaInset，列表模式放逾期 / 已完成，便签模式放转面，右侧是「+」。
-    /// 列表模式：逾期 / 已完成入口与「+」同一行。
-    /// 便签模式：转面与「+」同一行（右对齐）。
+    /// 列表：左侧「已完成」胶囊与右侧「+」同一行。便签：转面 / 适配与「+」悬浮在底栏。
     private var todoBottomAccessoryBar: some View {
         HStack(alignment: .center, spacing: 10) {
-            if displayMode == .sticky, stickyShowsFitAllNotes {
-                todoFitAllNotesFAB
-            }
-
-            if displayMode != .sticky, showsTodoSummaryFooter {
-                todoSummaryFooterRow
+            if displayMode == .sticky {
+                if stickyShowsFitAllNotes {
+                    todoFitAllNotesFAB
+                }
+                Spacer(minLength: 8)
+                    .allowsHitTesting(false)
+                if stickyShowsFlipBoard {
+                    todoFlipBoardFAB
+                }
             } else {
+                if viewModel.completedTasks.isEmpty == false {
+                    completedSummaryPill
+                }
                 Spacer(minLength: 8)
                     .allowsHitTesting(false)
             }
-
-            if displayMode == .sticky, stickyShowsFlipBoard {
-                todoFlipBoardFAB
-            }
-
             createTodoFAB
         }
-        .padding(.horizontal, displayMode != .sticky && showsTodoSummaryFooter ? 16 : 20)
+        .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 12)
     }
@@ -741,13 +763,12 @@ struct TodoListView: View {
         }
     }
 
-    private var showsTodoSummaryFooter: Bool {
-        viewModel.overdueTasks.isEmpty == false || viewModel.completedTasks.isEmpty == false
-    }
-
     private var todoListScrollView: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
+                if viewModel.overdueTasks.isEmpty == false {
+                    overdueListBanner
+                }
                 if viewModel.mainSectionedTasks().isEmpty {
                     overdueOnlyPlaceholderContent
                 } else {
@@ -884,19 +905,6 @@ struct TodoListView: View {
         deletionInFlightTaskIDs.remove(task.id)
     }
 
-    private var todoSummaryFooterRow: some View {
-        HStack(spacing: 10) {
-            if viewModel.overdueTasks.isEmpty == false {
-                compactOverdueSummaryCard
-                    .frame(maxWidth: .infinity)
-            }
-            if viewModel.completedTasks.isEmpty == false {
-                compactCompletedSummaryCard
-                    .frame(maxWidth: .infinity)
-            }
-        }
-    }
-
     private var completedOnlyScrollView: some View {
         ScrollView {
             VStack(spacing: 20) {
@@ -938,21 +946,13 @@ struct TodoListView: View {
         await scheduleViewModel.loadTasks(silent: true)
     }
 
-    private var compactCompletedSummaryCard: some View {
+    private var completedSummaryPill: some View {
         Button {
             showCompletedSheet = true
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .font(.body)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
                 Text(
                     String(
                         format: AppLocalized.string(L10n.Common.lldToDoSCompleted, locale: locale),
@@ -962,23 +962,52 @@ struct TodoListView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
-                .truncationMode(.tail)
-                .minimumScaleFactor(0.85)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentTransition(.numericText())
                 .animation(.spring(response: 0.38, dampingFraction: 0.82), value: viewModel.completedTasks.count)
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color(.secondarySystemBackground), in: Capsule())
+            .overlay {
+                Capsule()
+                    .stroke(Color.green.opacity(0.45), lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: true)
+        .accessibilityLabel(L10n.Common.viewCompletedToDos)
+    }
+
+    private var overdueListBanner: some View {
+        Button {
+            showOverdueSheet = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .foregroundStyle(.secondary)
+                Text(L10n.Common.lldOverdue.formatted(locale: locale, viewModel.overdueTasks.count))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background(Color(.secondarySystemBackground))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color.green.opacity(0.45), lineWidth: 1)
+                    .stroke(Color.gray.opacity(0.25), lineWidth: 1)
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(L10n.Common.viewCompletedToDos)
+        .accessibilityLabel(L10n.Schedule.viewOverdueTasks)
     }
 
     private var overdueOnlyPlaceholderContent: some View {
@@ -990,42 +1019,6 @@ struct TodoListView: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 32)
         .padding(.bottom, 24)
-    }
-
-    private var compactOverdueSummaryCard: some View {
-        Button {
-            showOverdueSheet = true
-        } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Image(systemName: "clock.arrow.circlepath")
-                        .foregroundStyle(.secondary)
-                        .font(.body)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-
-                Text(L10n.Common.lldOverdue.formatted(locale: locale, viewModel.overdueTasks.count))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .minimumScaleFactor(0.85)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 10)
-            .background(Color(.secondarySystemBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color.gray.opacity(0.25), lineWidth: 1)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(L10n.Schedule.viewOverdueTasks)
     }
 
     private func presentCreateFlexible() {
