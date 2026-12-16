@@ -37,6 +37,7 @@ struct TaskModeDayView: View {
     var onTaskComplete: ((FamilyTask) -> Void)? = nil
     var onTaskDelete: ((FamilyTask) -> Void)? = nil
     let onRefresh: (() async -> Void)?
+    var onOpenMonth: () -> Void = {}
 
     init(
         selectedDate: Binding<Date>,
@@ -44,7 +45,8 @@ struct TaskModeDayView: View {
         onTaskSelect: @escaping (FamilyTask) -> Void,
         onTaskComplete: ((FamilyTask) -> Void)? = nil,
         onTaskDelete: ((FamilyTask) -> Void)? = nil,
-        onRefresh: (() async -> Void)? = nil
+        onRefresh: (() async -> Void)? = nil,
+        onOpenMonth: @escaping () -> Void = {}
     ) {
         self._selectedDate = selectedDate
         self.viewModel = viewModel
@@ -52,6 +54,7 @@ struct TaskModeDayView: View {
         self.onTaskComplete = onTaskComplete
         self.onTaskDelete = onTaskDelete
         self.onRefresh = onRefresh
+        self.onOpenMonth = onOpenMonth
     }
 
     var body: some View {
@@ -68,7 +71,8 @@ struct TaskModeDayView: View {
                 onSelectDay: { day in
                     let forward = day > selectedDay
                     applySelectedDate(day, insertionEdge: forward ? .trailing : .leading)
-                }
+                },
+                onOpenMonth: onOpenMonth
             )
             .equatable()
 
@@ -529,6 +533,7 @@ private struct TaskModeDayWeekStripPager: View, Equatable {
     let displayCalendar: Calendar
     let locale: Locale
     let onSelectDay: (Date) -> Void
+    let onOpenMonth: () -> Void
 
     static func == (lhs: TaskModeDayWeekStripPager, rhs: TaskModeDayWeekStripPager) -> Bool {
         lhs.weekEpochStart == rhs.weekEpochStart
@@ -560,19 +565,28 @@ private struct TaskModeDayWeekStripPager: View, Equatable {
             epochStart: weekEpochStart,
             calendar: displayCalendar
         )
-        return HStack(spacing: 0) {
-            ForEach(days, id: \.self) { loopDate in
-                let loopDay = displayCalendar.startOfDay(for: loopDate)
-                ScheduleWeekDayStripCell(
-                    date: loopDate,
-                    isSelected: loopDay == selectedDay,
-                    taskCount: taskCounts[loopDay, default: 0],
-                    locale: locale,
-                    calendar: displayCalendar
-                ) {
-                    onSelectDay(loopDay)
+        let anchor = days.first(where: { displayCalendar.isDate($0, inSameDayAs: selectedDay) })
+            ?? days.first
+            ?? selectedDay
+        let monthTitle = anchor.formatted(.dateTime.month(.abbreviated).locale(locale))
+        return HStack(spacing: 2) {
+            ScheduleMonthYearPickerButton(title: monthTitle, showsBackground: false) {
+                onOpenMonth()
+            }
+            HStack(spacing: 0) {
+                ForEach(days, id: \.self) { loopDate in
+                    let loopDay = displayCalendar.startOfDay(for: loopDate)
+                    ScheduleWeekDayStripCell(
+                        date: loopDate,
+                        isSelected: loopDay == selectedDay,
+                        taskCount: taskCounts[loopDay, default: 0],
+                        locale: locale,
+                        calendar: displayCalendar
+                    ) {
+                        onSelectDay(loopDay)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
             }
         }
     }

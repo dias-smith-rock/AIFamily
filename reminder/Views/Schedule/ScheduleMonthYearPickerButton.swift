@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// 日程底部月份切换按钮（与创建 FAB 同行，靠左）。
+/// 打开月历的月份按钮。日视图周条用纯文字，其它视图用胶囊。
 struct ScheduleMonthYearPickerButton: View {
     let title: String
+    var showsBackground: Bool = true
     let action: () -> Void
 
     var body: some View {
@@ -11,14 +12,18 @@ struct ScheduleMonthYearPickerButton: View {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.7)
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.semibold))
             }
             .foregroundStyle(AppTheme.ColorToken.accent)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(AppTheme.ColorToken.surfaceMuted, in: Capsule())
+            .padding(.horizontal, showsBackground ? 14 : 2)
+            .padding(.vertical, showsBackground ? 10 : 4)
+            .background {
+                if showsBackground {
+                    Capsule().fill(AppTheme.ColorToken.surfaceMuted)
+                }
+            }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

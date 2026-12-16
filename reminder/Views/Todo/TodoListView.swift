@@ -484,7 +484,7 @@ struct TodoListView: View {
         .buttonStyle(.plain)
     }
 
-    /// 与 Schedule `bottomAccessoryBar` 对齐：safeAreaInset + 相同上下边距。
+    /// 待办底栏：safeAreaInset，列表模式放逾期 / 已完成，便签模式放转面，右侧是「+」。
     /// 列表模式：逾期 / 已完成入口与「+」同一行。
     /// 便签模式：转面与「+」同一行（右对齐）。
     private var todoBottomAccessoryBar: some View {

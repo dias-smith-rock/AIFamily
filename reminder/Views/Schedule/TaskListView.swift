@@ -62,6 +62,8 @@ struct TaskListView: View {
     @State private var monthBackToCurrentMonthTrigger = 0
     @State private var isShowingInviteSheet = false
     @State private var isShowingScheduleBackgroundSettings = false
+    /// 成员头像筛选默认收起，从顶栏人数按钮展开。
+    @State private var showsMemberFilter = false
 
     var body: some View {
         // 日程是全幅画布（日/周/月）；Duo / iPad 宽屏也不做列表+详情分栏，
@@ -73,8 +75,18 @@ struct TaskListView: View {
                     aiProcessingOverlay
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                bottomAccessoryBar
+            .overlay(alignment: .bottom) {
+                if viewModel.isAIProcessing == false {
+                    floatingScheduleControls
+                }
+            }
+            .sheet(isPresented: $isShowingCalendarSheet) {
+                CalendarSheetView(
+                    selectedDate: $selectedDate,
+                    monthTaskDots: monthTaskDots
+                )
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
             }
             .schedulePageBackground()
             .navigationTitle("")
@@ -413,11 +425,24 @@ struct TaskListView: View {
 
     private var scheduleModeContent: some View {
         VStack(spacing: 0) {
-            ScheduleMemberFilterBar(
-                members: viewModel.scheduleFilterMembers,
-                selectedIds: viewModel.selectedMemberFilterIds,
-                onToggle: { viewModel.toggleMemberFilter(id: $0) }
-            )
+            if showsMemberFilter {
+                ScheduleMemberFilterBar(
+                    members: viewModel.scheduleFilterMembers,
+                    selectedIds: viewModel.selectedMemberFilterIds,
+                    onToggle: { viewModel.toggleMemberFilter(id: $0) }
+                )
+            }
+            if showsInlineMonthPicker {
+                HStack {
+                    ScheduleMonthYearPickerButton(title: navigationMonthYearTitle) {
+                        isShowingCalendarSheet = true
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                .padding(.bottom, 2)
+            }
 
             Group {
                 switch currentViewMode {
@@ -438,7 +463,8 @@ struct TaskListView: View {
                         onTaskSelect: { taskForDetailSheet = $0 },
                         onTaskComplete: { completeTaskFromContextMenu($0) },
                         onTaskDelete: { requestDeleteFromContextMenu($0) },
-                        onRefresh: refreshTasks
+                        onRefresh: refreshTasks,
+                        onOpenMonth: { isShowingCalendarSheet = true }
                     )
                 case .week:
                     TaskWeekGridView(
@@ -490,33 +516,26 @@ struct TaskListView: View {
         }
     }
 
-    /// 底部：左侧月份入口（及周视图「回到本周」）+ 右侧创建 FAB。
-    private var bottomAccessoryBar: some View {
+    /// 加号和「回到本周 / 本月」浮在时间轴右下角，不再占一整行。
+    private var floatingScheduleControls: some View {
         HStack(spacing: 12) {
-            if showsBottomMonthPicker {
-                ScheduleMonthYearPickerButton(title: navigationMonthYearTitle) {
-                    isShowingCalendarSheet = true
-                }
-                .sheet(isPresented: $isShowingCalendarSheet) {
-                    CalendarSheetView(
-                        selectedDate: $selectedDate,
-                        monthTaskDots: monthTaskDots
-                    )
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-                }
-            }
-
-            bottomLeadingAccessory
-
             Spacer(minLength: 8)
                 .allowsHitTesting(false)
-
+            bottomLeadingAccessory
             createTaskFAB
         }
         .padding(.horizontal, 20)
-        .padding(.top, 8)
         .padding(.bottom, 12)
+    }
+
+    /// 日视图的月份在周条左侧；年视图自己按年跳转。其余模式在内容上方留月份入口。
+    private var showsInlineMonthPicker: Bool {
+        switch currentViewMode {
+        case .day, .year:
+            return false
+        case .week, .list, .month, .threeDay:
+            return true
+        }
     }
 
     @ViewBuilder
@@ -547,15 +566,6 @@ struct TaskListView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L10n.Common.today)
-        }
-    }
-
-    private var showsBottomMonthPicker: Bool {
-        switch currentViewMode {
-        case .year:
-            return false
-        case .day, .week, .list, .month, .threeDay:
-            return true
         }
     }
 
@@ -663,13 +673,15 @@ struct TaskListView: View {
     @ToolbarContentBuilder
     private var scheduleToolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            GroupSwitcherToolbarButton()
+            HStack(spacing: 8) {
+                GroupSwitcherToolbarButton()
+                if viewModel.scheduleFilterMembers.isEmpty == false {
+                    memberFilterToggle
+                }
+            }
         }
         ToolbarItem(placement: .topBarTrailing) {
             HStack(spacing: 12) {
-                FamilyPrintToolbarButton { delivery in
-                    printSchedule(delivery: delivery)
-                }
                 Button {
                     isShowingSearch = true
                 } label: {
@@ -680,6 +692,30 @@ struct TaskListView: View {
                 scheduleOptionsMenu
             }
         }
+    }
+
+    private var isMemberFilterNarrowed: Bool {
+        let members = viewModel.scheduleFilterMembers
+        guard members.isEmpty == false else { return false }
+        return viewModel.selectedMemberFilterIds != Set(members.map(\.id))
+    }
+
+    private var memberFilterToggle: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                showsMemberFilter.toggle()
+            }
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: showsMemberFilter ? "person.2.fill" : "person.2")
+                Text("\(viewModel.scheduleFilterMembers.count)")
+                    .monospacedDigit()
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(isMemberFilterNarrowed || showsMemberFilter ? AppTheme.ColorToken.accent : Color.primary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.Family.groupMembers)
     }
 
     private var createTaskFAB: some View {
@@ -699,6 +735,32 @@ struct TaskListView: View {
 
     private var scheduleOptionsMenu: some View {
         Menu {
+            Section {
+                Button {
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(80))
+                        printSchedule(delivery: .printer)
+                    }
+                } label: {
+                    Label {
+                        Text(L10n.Common.print.localized)
+                    } icon: {
+                        Image(systemName: "printer")
+                    }
+                }
+                Button {
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(80))
+                        printSchedule(delivery: .pdf)
+                    }
+                } label: {
+                    Label {
+                        Text(L10n.Common.saveAsPDF.localized)
+                    } icon: {
+                        Image(systemName: "arrow.down.doc")
+                    }
+                }
+            }
             Section {
                 #if DEBUG
                 Button {
