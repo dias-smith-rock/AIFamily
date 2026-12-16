@@ -779,15 +779,14 @@ struct TaskListView: View {
                 }
                 #endif
                 ForEach(CalendarViewMode.menuCases, id: \.self) { mode in
+                    let isCurrent = mode == currentViewMode
                     Button {
                         setCurrentViewMode(mode)
                     } label: {
-                        HStack {
+                        Label {
                             Text(mode.menuTitleKey)
-                            Spacer(minLength: 8)
-                            if mode == currentViewMode {
-                                Image(systemName: "checkmark")
-                            }
+                        } icon: {
+                            MenuSelectionIcon.image(isSelected: isCurrent)
                         }
                     }
                 }

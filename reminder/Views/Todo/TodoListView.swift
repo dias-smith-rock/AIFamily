@@ -461,12 +461,10 @@ struct TodoListView: View {
                             displayModeRaw = TodoDisplayMode.list.rawValue
                         }
                     } label: {
-                        HStack {
+                        Label {
                             Text(L10n.Todo.showAsList)
-                            Spacer(minLength: 8)
-                            if displayMode == .list {
-                                Image(systemName: "checkmark")
-                            }
+                        } icon: {
+                            MenuSelectionIcon.image(isSelected: displayMode == .list)
                         }
                     }
                     Button {
@@ -474,12 +472,10 @@ struct TodoListView: View {
                             displayModeRaw = TodoDisplayMode.sticky.rawValue
                         }
                     } label: {
-                        HStack {
+                        Label {
                             Text(L10n.Todo.showAsStickyNotes)
-                            Spacer(minLength: 8)
-                            if displayMode == .sticky {
-                                Image(systemName: "checkmark")
-                            }
+                        } icon: {
+                            MenuSelectionIcon.image(isSelected: displayMode == .sticky)
                         }
                     }
                 }
