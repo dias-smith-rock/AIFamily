@@ -44,10 +44,8 @@ struct ScheduleMemberFilterBar: View {
                 LocationMemberAvatarView(
                     displayName: member.displayName,
                     avatarURL: member.avatarURL,
-                    size: 40,
-                    isGrayscale: isSelected == false
+                    size: 40
                 )
-                .opacity(isSelected ? 1 : 0.55)
                 .overlay {
                     Circle()
                         .strokeBorder(
