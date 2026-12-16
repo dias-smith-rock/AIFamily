@@ -40,9 +40,9 @@ struct ListsHomeView: View {
                     isShowingCreateSheet = true
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 22, weight: .bold))
+                        .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 56, height: 56)
+                        .frame(width: 44, height: 44)
                         .background(AppTheme.ColorToken.accent, in: Circle())
                         .shadow(color: .black.opacity(0.22), radius: 8, y: 4)
                 }

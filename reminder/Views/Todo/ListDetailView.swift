@@ -48,6 +48,13 @@ struct ListDetailView: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .simultaneousGesture(
+            TapGesture().onEnded {
+                isDraftFocused = false
+            },
+            isEnabled: isDraftFocused
+        )
         .background {
             SchedulePageBackgroundFill()
                 .ignoresSafeArea()
@@ -158,6 +165,7 @@ struct ListDetailView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .allowsHitTesting(isDraftFocused == false)
     }
 
     private var addItemBar: some View {
@@ -185,6 +193,14 @@ struct ListDetailView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    isDraftFocused = false
+                }
+        }
         .background(.bar)
     }
 
