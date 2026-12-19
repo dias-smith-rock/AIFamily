@@ -3832,35 +3832,35 @@ struct CreateTaskView: View {
                     updatedAt: now,
                     updatedBy: creatorId
                 )
-                let mother = try await TaskLocalWriteSupport.commitCreate(motherDraft)
-                onAlarmSync?(mother)
-                persistedTaskId = mother.id
-                seriesTaskIdsForAttachments = [mother.id]
-
                 let children = await Task.detached(priority: .userInitiated) {
-                    RecurrenceEngine.generateInstances(from: mother)
+                    RecurrenceEngine.generateInstances(from: motherDraft)
                 }.value
-                if children.isEmpty == false {
-                    seriesTaskIdsForAttachments.append(contentsOf: children.map(\.id))
-                    for child in children {
-                        var instance = child
-                        instance.involvedMemberIds = resolvedInvolvedMemberIds
-                        instance.targetProfileIds = resolvedTargetProfileIds
-                        instance.title = normalizedTitle
-                        instance.description = mergedDescriptionForPayload
-                        instance.priority = formPriority
-                        instance.isAllDay = isAllDay
-                        instance.timezone = resolvedTimezoneForPayload()
-                        instance.reminderOffsets = reminderOption.reminderOffsetsMinutes
-                        instance.estimatedCost = estimatedCostMinorUnits
-                        instance.backgroundColor = resolvedBackgroundColorHex()
-                        instance.emergencyPhone = resolvedEmergencyPhoneForPayload()
-                        instance.locationData = resolvedLocationData()
-                        instance.updatedBy = creatorId
-                        let createdChild = try await TaskLocalWriteSupport.commitCreate(instance)
-                        onAlarmSync?(createdChild)
-                    }
+                var series = [motherDraft]
+                series.reserveCapacity(children.count + 1)
+                for child in children {
+                    var instance = child
+                    instance.involvedMemberIds = resolvedInvolvedMemberIds
+                    instance.targetProfileIds = resolvedTargetProfileIds
+                    instance.title = normalizedTitle
+                    instance.description = mergedDescriptionForPayload
+                    instance.priority = formPriority
+                    instance.isAllDay = isAllDay
+                    instance.timezone = resolvedTimezoneForPayload()
+                    instance.reminderOffsets = reminderOption.reminderOffsetsMinutes
+                    instance.estimatedCost = estimatedCostMinorUnits
+                    instance.backgroundColor = resolvedBackgroundColorHex()
+                    instance.emergencyPhone = resolvedEmergencyPhoneForPayload()
+                    instance.locationData = resolvedLocationData()
+                    instance.geofence = resolvedLocationData()?.toTaskGeofence()
+                    instance.updatedBy = creatorId
+                    series.append(instance)
                 }
+                let createdSeries = try await TaskLocalWriteSupport.commitCreateMany(series)
+                for created in createdSeries {
+                    onAlarmSync?(created)
+                }
+                persistedTaskId = createdSeries.first(where: { $0.id == motherDraft.id })?.id ?? motherDraft.id
+                seriesTaskIdsForAttachments = createdSeries.map(\.id)
             }
 
             let attachmentTaskIds: [UUID]

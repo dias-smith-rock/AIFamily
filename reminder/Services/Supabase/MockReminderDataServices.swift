@@ -21,6 +21,15 @@ actor MockTaskDataService: TaskDataService {
         return stored
     }
 
+    func createTasks(_ tasksToCreate: [FamilyTask]) async throws -> [FamilyTask] {
+        var created: [FamilyTask] = []
+        created.reserveCapacity(tasksToCreate.count)
+        for task in tasksToCreate {
+            created.append(try await createTask(task, geofence: task.geofence))
+        }
+        return created
+    }
+
     func updateTask(_ task: FamilyTask) async throws -> FamilyTask {
         let stored = task.sanitizedForPersistence()
         guard let index = tasks.firstIndex(where: { $0.id == stored.id }) else {

@@ -17,11 +17,27 @@ enum TaskLocalWriteSupport {
         }
     }
 
-    static func commitCreate(_ task: FamilyTask) async throws -> FamilyTask {
+    static func commitCreate(
+        _ task: FamilyTask,
+        postsChangeNotification: Bool = true
+    ) async throws -> FamilyTask {
         try await ensureOnline()
         let service = try taskService()
         let created = try await service.createTask(task, geofence: task.geofence)
         HouseholdLocalCache.upsertTaskInCache(created)
+        if postsChangeNotification {
+            NotificationCenter.default.post(name: .scheduleTasksDidChange, object: nil)
+        }
+        return created
+    }
+
+    /// 重复任务的母任务和各次实例一次入库，只刷新一次列表。
+    static func commitCreateMany(_ tasks: [FamilyTask]) async throws -> [FamilyTask] {
+        guard tasks.isEmpty == false else { return [] }
+        try await ensureOnline()
+        let service = try taskService()
+        let created = try await service.createTasks(tasks)
+        HouseholdLocalCache.upsertTasksInCache(created)
         NotificationCenter.default.post(name: .scheduleTasksDidChange, object: nil)
         return created
     }

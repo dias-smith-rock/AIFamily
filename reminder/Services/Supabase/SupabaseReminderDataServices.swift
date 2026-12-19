@@ -324,18 +324,7 @@ struct SupabaseTaskDataService: TaskDataService {
 
     func createTask(_ task: FamilyTask, geofence: TaskGeofence?) async throws -> FamilyTask {
         #if canImport(Supabase)
-        let spatialGeofence = geofence ?? task.geofence ?? task.locationData?.toTaskGeofence()
-        var toInsert = task.sanitizedForPersistence()
-        if let spatialGeofence {
-            toInsert.geofence = spatialGeofence
-        }
-        if toInsert.involvedMemberIds?.isEmpty == true {
-            toInsert.involvedMemberIds = nil
-        }
-        // 灵活待办本地可用 0，写入库表时至少 1，避免部分约束/下游逻辑异常。
-        if toInsert.durationMinutes < 1 {
-            toInsert.durationMinutes = FamilyTask.defaultDurationMinutes
-        }
+        let toInsert = preparedInsertRow(task, geofence: geofence)
 
         // 本地优先：优先带客户端 UUID 直插，保证 Outbox 身份稳定、一次成功即入库。
         do {
@@ -353,7 +342,7 @@ struct SupabaseTaskDataService: TaskDataService {
                 pDescription: task.description,
                 pCreatorId: task.creatorId.uuidString.lowercased(),
                 pTenantId: task.householdId.uuidString.lowercased(),
-                pGeofence: spatialGeofence
+                pGeofence: toInsert.geofence
             )
             do {
                 let created: FamilyTask = try await provider.client
@@ -383,6 +372,52 @@ struct SupabaseTaskDataService: TaskDataService {
         _ = geofence
         throw SupabaseServiceError.sdkUnavailable
         #endif
+    }
+
+    func createTasks(_ tasks: [FamilyTask]) async throws -> [FamilyTask] {
+        #if canImport(Supabase)
+        let rows = tasks.map { preparedInsertRow($0, geofence: $0.geofence) }
+        guard rows.isEmpty == false else { return [] }
+        let chunkSize = 200
+        var created: [FamilyTask] = []
+        created.reserveCapacity(rows.count)
+        var offset = 0
+        while offset < rows.count {
+            let end = min(offset + chunkSize, rows.count)
+            let chunk = Array(rows[offset..<end])
+            let inserted: [FamilyTask] = try await provider.client
+                .from(SupabaseTable.tasks)
+                .insert(chunk)
+                .select()
+                .execute()
+                .value
+            guard inserted.isEmpty == false else {
+                throw SupabaseServiceError.invalidResponse
+            }
+            created.append(contentsOf: inserted.map(Self.normalizeInvolvedMemberIdsForRowSemantics))
+            offset = end
+        }
+        return created
+        #else
+        _ = tasks
+        throw SupabaseServiceError.sdkUnavailable
+        #endif
+    }
+
+    /// 写入前对齐列约束：空参与人数组改为 NULL，时长至少 1 分钟。
+    private func preparedInsertRow(_ task: FamilyTask, geofence override: TaskGeofence?) -> FamilyTask {
+        let spatialGeofence = override ?? task.geofence ?? task.locationData?.toTaskGeofence()
+        var toInsert = task.sanitizedForPersistence()
+        if let spatialGeofence {
+            toInsert.geofence = spatialGeofence
+        }
+        if toInsert.involvedMemberIds?.isEmpty == true {
+            toInsert.involvedMemberIds = nil
+        }
+        if toInsert.durationMinutes < 1 {
+            toInsert.durationMinutes = FamilyTask.defaultDurationMinutes
+        }
+        return toInsert
     }
 
     func updateTask(_ task: FamilyTask) async throws -> FamilyTask {

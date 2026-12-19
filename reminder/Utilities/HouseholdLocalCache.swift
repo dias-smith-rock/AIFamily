@@ -51,14 +51,31 @@ enum HouseholdLocalCache {
 
     /// 将单条任务合并进对应家庭的磁盘快照（离线乐观写）。
     static func upsertTaskInCache(_ task: FamilyTask) {
-        let key = tasksCacheKey(for: task.householdId)
-        var cached: [FamilyTask] = LocalCacheManager.shared.load(forKey: key) ?? []
-        if let index = cached.firstIndex(where: { $0.id == task.id }) {
-            cached[index] = task
-        } else {
-            cached.append(task)
+        upsertTasksInCache([task])
+    }
+
+    /// 同一家庭的多条任务只读盘、写盘一次。
+    static func upsertTasksInCache(_ tasks: [FamilyTask]) {
+        guard tasks.isEmpty == false else { return }
+        let grouped = Dictionary(grouping: tasks, by: \.householdId)
+        for (householdId, rows) in grouped {
+            let key = tasksCacheKey(for: householdId)
+            var cached: [FamilyTask] = LocalCacheManager.shared.load(forKey: key) ?? []
+            var indexById: [UUID: Int] = [:]
+            indexById.reserveCapacity(cached.count + rows.count)
+            for (index, task) in cached.enumerated() {
+                indexById[task.id] = index
+            }
+            for task in rows {
+                if let index = indexById[task.id] {
+                    cached[index] = task
+                } else {
+                    indexById[task.id] = cached.count
+                    cached.append(task)
+                }
+            }
+            LocalCacheManager.shared.save(cached, forKey: key)
         }
-        LocalCacheManager.shared.save(cached, forKey: key)
     }
 
     static func removeTaskFromCache(taskId: UUID, householdId: UUID) {

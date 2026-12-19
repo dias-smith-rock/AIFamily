@@ -7,6 +7,8 @@ protocol TaskDataService {
     func fetchTasks(in householdId: UUID) async throws -> [FamilyTask]
     /// 通过 `create_task_with_spatial` 创建任务；`geofence` 优先于 `task.geofence`。
     func createTask(_ task: FamilyTask, geofence: TaskGeofence?) async throws -> FamilyTask
+    /// 一次写入多条任务。重复任务展开用，避免逐条插入并在每条后刷新列表。
+    func createTasks(_ tasks: [FamilyTask]) async throws -> [FamilyTask]
     func updateTask(_ task: FamilyTask) async throws -> FamilyTask
     /// 成员侧状态机：完成时走 `complete_task_with_spatial`；其余状态仍 PATCH `status`。
     func patchTaskStatus(
@@ -21,6 +23,15 @@ protocol TaskDataService {
 extension TaskDataService {
     func createTask(_ task: FamilyTask) async throws -> FamilyTask {
         try await createTask(task, geofence: nil)
+    }
+
+    func createTasks(_ tasks: [FamilyTask]) async throws -> [FamilyTask] {
+        var created: [FamilyTask] = []
+        created.reserveCapacity(tasks.count)
+        for task in tasks {
+            created.append(try await createTask(task, geofence: task.geofence))
+        }
+        return created
     }
 
     func patchTaskStatus(taskId: UUID, to status: TaskStatus) async throws -> FamilyTask {
